@@ -1,0 +1,1367 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LLM HUB</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background-color: #faf9f6;
+            color: #2d2d2d;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .container {
+            display: flex;
+            height: 100vh;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 280px;
+            background-color: #f7f5f1;
+            border-right: 1px solid #e8e4de;
+            display: flex;
+            flex-direction: column;
+            transition: margin-left 0.3s ease;
+        }
+
+        .sidebar.hidden {
+            margin-left: -280px;
+        }
+
+        .sidebar-header {
+            padding: 20px;
+            border-bottom: 1px solid #e8e4de;
+        }
+
+        .new-chat-btn {
+            width: 100%;
+            padding: 12px 16px;
+            background-color: #2d2d2d;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: background-color 0.2s;
+        }
+
+        .new-chat-btn:hover {
+            background-color: #404040;
+        }
+
+        .model-selection {
+            padding: 20px;
+            border-bottom: 1px solid #e8e4de;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .model-group {
+            margin-bottom: 12px;
+        }
+
+        .model-group-header {
+            display: flex;
+            align-items: center;
+            padding: 8px 12px;
+            background-color: #f0ede7;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            transition: background-color 0.2s;
+        }
+
+        .model-group-header:hover {
+            background-color: #ebe7e0;
+        }
+
+        .model-group-arrow {
+            margin-right: 8px;
+            transition: transform 0.2s;
+        }
+
+        .model-group-arrow.expanded {
+            transform: rotate(90deg);
+        }
+
+        .model-list {
+            display: none;
+            padding: 8px 0 0 20px;
+        }
+
+        .model-list.expanded {
+            display: block;
+        }
+
+        .model-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 4px;
+        }
+
+        .model-checkbox {
+            margin-right: 8px;
+            accent-color: #2d2d2d;
+        }
+
+        .model-status-indicator {
+            display: inline-block;
+            margin-right: 6px;
+            font-size: 8px;
+            vertical-align: middle;
+        }
+
+        .model-status-indicator.status-online {
+            color: #22863a;
+        }
+
+        .model-status-indicator.status-offline {
+            color: #d73a49;
+        }
+
+        .model-checkbox:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .model-label.disabled {
+            opacity: 0.6;
+            text-decoration: line-through;
+        }
+
+        .model-info-panel {
+            background-color: #f7f5f1;
+            border-bottom: 1px solid #e8e4de;
+            padding: 20px 24px;
+        }
+
+        .model-info-content {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .model-info-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .model-info-header h3 {
+            color: #2d2d2d;
+            font-size: 18px;
+            font-weight: 600;
+            margin: 0;
+        }
+
+        .close-model-info {
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: #666;
+            line-height: 1;
+        }
+
+        .close-model-info:hover {
+            color: #2d2d2d;
+        }
+
+        .model-info-body {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .model-info-section {
+            font-size: 14px;
+            line-height: 1.4;
+        }
+
+        .model-info-section strong {
+            color: #2d2d2d;
+            font-weight: 600;
+        }
+
+        .model-info-section.pros strong {
+            color: #22863a;
+        }
+
+        .model-info-section.cons strong {
+            color: #d73a49;
+        }
+
+        @media (max-width: 768px) {
+            .model-info-body {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .model-label {
+            font-size: 12px;
+            color: #555;
+            cursor: pointer;
+            flex: 1;
+            word-break: break-all;
+            transition: color 0.2s;
+        }
+
+        .model-label:hover {
+            color: #2d2d2d;
+        }
+
+        .model-info-icon {
+            margin-left: 8px;
+            color: #999;
+            font-size: 12px;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+
+        .model-info-icon:hover {
+            color: #2d2d2d;
+        }
+
+        .selected-models {
+            padding: 12px 20px;
+            background-color: #f0ede7;
+            border-bottom: 1px solid #e8e4de;
+            font-size: 12px;
+        }
+
+        .selected-models-title {
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #2d2d2d;
+        }
+
+        .selected-model-tag {
+            display: inline-block;
+            background-color: #2d2d2d;
+            color: white;
+            padding: 4px 8px;
+            margin: 2px;
+            border-radius: 12px;
+            font-size: 11px;
+        }
+
+        .chat-history {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        .chat-history-title {
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: #2d2d2d;
+        }
+
+        .chat-item {
+            padding: 8px 12px;
+            margin-bottom: 4px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: background-color 0.2s;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .chat-item:hover {
+            background-color: #f0ede7;
+        }
+
+        .chat-item.active {
+            background-color: #2d2d2d;
+            color: white;
+        }
+
+        .delete-chat {
+            opacity: 0;
+            transition: opacity 0.2s;
+            background: none;
+            border: none;
+            color: inherit;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .chat-item:hover .delete-chat {
+            opacity: 1;
+        }
+
+        /* Main content */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            display: flex;
+            align-items: center;
+            padding: 20px 24px;
+            border-bottom: 1px solid #e8e4de;
+            background-color: #faf9f6;
+        }
+
+        .toggle-sidebar {
+            background: none;
+            border: none;
+            cursor: pointer;
+            margin-right: 16px;
+            font-size: 18px;
+            color: #2d2d2d;
+        }
+
+        .logo {
+            font-size: 20px;
+            font-weight: 700;
+            color: #2d2d2d;
+        }
+
+        .chat-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .messages-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+        }
+
+        .message {
+            margin-bottom: 24px;
+            max-width: 800px;
+        }
+
+        .message-user {
+            background-color: #f0ede7;
+            padding: 16px 20px;
+            border-radius: 18px 18px 4px 18px;
+            margin-left: auto;
+            margin-right: 0;
+            max-width: 70%;
+        }
+
+        .message-assistant {
+            background-color: white;
+            border: 1px solid #e8e4de;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 16px;
+        }
+
+        .model-name {
+            font-size: 12px;
+            font-weight: 600;
+            color: #666;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .message-content {
+            line-height: 1.6;
+            font-size: 15px;
+        }
+
+        .input-container {
+            padding: 24px;
+            border-top: 1px solid #e8e4de;
+            background-color: #faf9f6;
+        }
+
+        .input-wrapper {
+            max-width: 800px;
+            margin: 0 auto;
+            position: relative;
+        }
+
+        .message-input {
+            width: 100%;
+            padding: 16px 60px 16px 20px;
+            border: 1px solid #e8e4de;
+            border-radius: 24px;
+            font-size: 15px;
+            font-family: inherit;
+            background-color: white;
+            resize: none;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .message-input:focus {
+            border-color: #2d2d2d;
+        }
+
+        .send-button {
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 40px;
+            height: 40px;
+            background-color: #2d2d2d;
+            border: none;
+            border-radius: 20px;
+            color: white;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.2s;
+        }
+
+        .send-button:hover:not(:disabled) {
+            background-color: #404040;
+        }
+
+        .send-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .loading {
+            display: flex;
+            align-items: center;
+            font-style: italic;
+            color: #666;
+        }
+
+        .loading::after {
+            content: '';
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            margin-left: 8px;
+            border: 2px solid #ddd;
+            border-top: 2px solid #666;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .no-models-selected {
+            text-align: center;
+            color: #666;
+            font-style: italic;
+            margin-top: 100px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <button class="new-chat-btn" onclick="startNewChat()">+ Новый чат</button>
+            </div>
+            
+            <div class="selected-models" id="selectedModels" style="display: none;">
+                <div class="selected-models-title">Выбранные модели:</div>
+                <div id="selectedModelsList"></div>
+            </div>
+
+            <div class="model-selection">
+                <div id="modelGroups"></div>
+            </div>
+
+            <div class="chat-history">
+                <div class="chat-history-title">История чатов</div>
+                <div id="chatHistoryList"></div>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div class="header">
+                <button class="toggle-sidebar" onclick="toggleSidebar()">☰</button>
+                <div class="logo">LLM HUB</div>
+            </div>
+
+            <div class="chat-container">
+                <div class="model-info-panel" id="modelInfoPanel" style="display: none;">
+                    <div class="model-info-content">
+                        <div class="model-info-header">
+                            <h3 id="modelInfoName">Название модели</h3>
+                            <button class="close-model-info" onclick="hideModelInfo()">×</button>
+                        </div>
+                        <div class="model-info-body">
+                            <div class="model-info-section">
+                                <strong>Назначение:</strong> <span id="modelInfoPurpose"></span>
+                            </div>
+                            <div class="model-info-section">
+                                <strong>Специализация:</strong> <span id="modelInfoSpecialty"></span>
+                            </div>
+                            <div class="model-info-section pros">
+                                <strong>Плюсы:</strong> <span id="modelInfoPros"></span>
+                            </div>
+                            <div class="model-info-section cons">
+                                <strong>Минусы:</strong> <span id="modelInfoCons"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="messages-container" id="messagesContainer">
+                    <div class="no-models-selected" id="noModelsMessage">
+                        Выберите модели из боковой панели, чтобы начать чат
+                    </div>
+                </div>
+
+                <div class="input-container">
+                    <div class="input-wrapper">
+                        <textarea class="message-input" id="messageInput" placeholder="Введите ваше сообщение..." rows="1"></textarea>
+                        <button class="send-button" id="sendButton" onclick="sendMessage()">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Model descriptions data
+        const modelDescriptions = {
+            // DeepSeek models
+            "deepseek/deepseek-chat-v3.1:free": {
+                name: "DeepSeek Chat v3.1",
+                purpose: "Универсальная модель для общения",
+                pros: "Высокое качество ответов, хорошо понимает контекст",
+                cons: "Может быть медленной при сложных запросах",
+                specialty: "Общие вопросы, диалоги, анализ текста"
+            },
+            "deepseek/deepseek-r1:free": {
+                name: "DeepSeek R1", 
+                purpose: "Модель с улучшенной логикой рассуждений",
+                pros: "Отличные способности к логическому мышлению",
+                cons: "Менее творческая, чем другие модели",
+                specialty: "Математика, логические задачи, программирование"
+            },
+            "deepseek/deepseek-r1-0528:free": {
+                name: "DeepSeek R1 (05-28)",
+                purpose: "Обновленная версия R1 с улучшениями",
+                pros: "Улучшенная точность, быстрее предыдущей версии",
+                cons: "Все еще в стадии разработки",
+                specialty: "Сложные рассуждения, научные задачи"
+            },
+            "deepseek/deepseek-r1-distill-llama-70b:free": {
+                name: "DeepSeek R1 Distilled Llama",
+                purpose: "Дистиллированная версия для повышения эффективности",
+                pros: "Высокая скорость при сохранении качества",
+                cons: "Некоторая потеря в сложных задачах",
+                specialty: "Быстрые ответы, базовое программирование"
+            },
+
+            // Qwen models
+            "qwen/qwen3-coder:free": {
+                name: "Qwen 3 Coder",
+                purpose: "Специализирована на программировании",
+                pros: "Отличное понимание кода, поддержка многих языков",
+                cons: "Слабее в нетехнических вопросах",
+                specialty: "Написание кода, отладка, код-ревью"
+            },
+            "qwen/qwen3-235b-a22b:free": {
+                name: "Qwen 3 235B",
+                purpose: "Очень крупная мощная модель",
+                pros: "Исключительное качество ответов, глубокое понимание",
+                cons: "Медленная скорость ответа",
+                specialty: "Сложный анализ, исследования, творчество"
+            },
+            "qwen/qwq-32b:free": {
+                name: "QwQ 32B",
+                purpose: "Модель для вопросов и ответов",
+                pros: "Хорошо структурирует ответы, понятные объяснения",
+                cons: "Ограничена в творческих задачах",
+                specialty: "Q&A, образовательный контент, FAQ"
+            },
+
+            // Meta-Llama models
+            "meta-llama/llama-3.3-70b-instruct:free": {
+                name: "Llama 3.3 70B",
+                purpose: "Мощная универсальная модель от Meta",
+                pros: "Сбалансированная производительность, хорошая скорость",
+                cons: "Может быть менее креативной в творческих задачах",
+                specialty: "Универсальные задачи, анализ, суммаризация"
+            },
+            "meta-llama/llama-4-maverick:free": {
+                name: "Llama 4 Maverick",
+                purpose: "Экспериментальная версия Llama 4",
+                pros: "Новейшие возможности, инновационный подход",
+                cons: "Нестабильная, может давать неожиданные результаты",
+                specialty: "Эксперименты, тестирование новых возможностей"
+            },
+            "meta-llama/llama-3.1-405b-instruct:free": {
+                name: "Llama 3.1 405B",
+                purpose: "Самая большая модель семейства Llama",
+                pros: "Превосходное качество, глубокое понимание контекста",
+                cons: "Очень медленная, высокое потребление ресурсов",
+                specialty: "Сложные исследования, научные задачи"
+            },
+
+            // Google models
+            "google/gemini-2.0-flash-exp:free": {
+                name: "Gemini 2.0 Flash",
+                purpose: "Быстрая экспериментальная модель от Google",
+                pros: "Очень высокая скорость ответов",
+                cons: "Экспериментальная, может быть нестабильной",
+                specialty: "Быстрые ответы, простые задачи"
+            },
+            "google/gemma-3-27b-it:free": {
+                name: "Gemma 3 27B",
+                purpose: "Средняя по размеру модель от Google",
+                pros: "Хороший баланс скорости и качества",
+                cons: "Ограничена в очень сложных задачах",
+                specialty: "Общие вопросы, чат, базовый анализ"
+            },
+            "google/gemma-2-9b-it:free": {
+                name: "Gemma 2 9B",
+                purpose: "Компактная быстрая модель",
+                pros: "Очень быстрая, низкое потребление ресурсов",
+                cons: "Ограниченные возможности для сложных задач",
+                specialty: "Простые вопросы, быстрый чат"
+            },
+
+            // MistralAI models
+            "mistralai/mistral-small-3.2-24b-instruct:free": {
+                name: "Mistral Small 3.2",
+                purpose: "Компактная эффективная модель",
+                pros: "Хороший баланс качества и скорости",
+                cons: "Ограниченные возможности для сложных задач",
+                specialty: "Базовые вопросы, чат, простой анализ"
+            },
+            "mistralai/mistral-7b-instruct:free": {
+                name: "Mistral 7B",
+                purpose: "Базовая модель Mistral",
+                pros: "Быстрая, стабильная, надежная",
+                cons: "Простые возможности по сравнению с большими моделями",
+                specialty: "Простые задачи, базовый чат"
+            },
+            "mistralai/devstral-small-2505:free": {
+                name: "Devstral Small",
+                purpose: "Модель для разработчиков",
+                pros: "Понимает код, хорошо работает с техническими задачами",
+                cons: "Слабее в нетехнических областях",
+                specialty: "Программирование, техническая документация"
+            },
+
+            // OpenRouter models
+            "openrouter/sonoma-sky-alpha": {
+                name: "Sonoma Sky Alpha",
+                purpose: "Экспериментальная модель OpenRouter",
+                pros: "Инновационные возможности, уникальный подход",
+                cons: "Нестабильная, в разработке",
+                specialty: "Тестирование новых возможностей"
+            },
+            "openrouter/sonoma-dusk-alpha": {
+                name: "Sonoma Dusk Alpha",
+                purpose: "Альтернативная экспериментальная модель",
+                pros: "Креативные ответы, нестандартный подход",
+                cons: "Непредсказуемая, экспериментальная",
+                specialty: "Творческие задачи, эксперименты"
+            },
+
+            // MoonshotAI models
+            "moonshotai/kimi-k2:free": {
+                name: "Kimi K2",
+                purpose: "Модель с большим контекстным окном",
+                pros: "Работает с очень длинными текстами",
+                cons: "Может быть медленной при обработке больших текстов",
+                specialty: "Анализ документов, длинные тексты"
+            },
+            "moonshotai/kimi-dev-72b:free": {
+                name: "Kimi Dev 72B",
+                purpose: "Модель для разработчиков",
+                pros: "Хорошее понимание кода и архитектуры",
+                cons: "Фокус на техническом, слабее в творчестве",
+                specialty: "Разработка ПО, техническое консультирование"
+            },
+
+            // Other models
+            "microsoft/mai-ds-r1:free": {
+                name: "MAI DS R1",
+                purpose: "Модель от Microsoft для данных и исследований",
+                pros: "Отличный анализ данных, научный подход",
+                cons: "Менее интерактивная в повседневных задачах",
+                specialty: "Анализ данных, исследования, статистика"
+            },
+            "nvidia/nemotron-nano-9b-v2:free": {
+                name: "Nemotron Nano 9B",
+                purpose: "Компактная модель от NVIDIA",
+                pros: "Быстрая, эффективная, стабильная",
+                cons: "Ограниченные возможности из-за размера",
+                specialty: "Быстрые ответы, простые задачи"
+            },
+            "openai/gpt-oss-120b:free": {
+                name: "GPT OSS 120B",
+                purpose: "Большая open-source версия GPT",
+                pros: "Мощные возможности, открытый исходный код",
+                cons: "Может быть медленной, экспериментальная",
+                specialty: "Исследования, сложные задачи, творчество"
+            }
+        };
+
+        // Model groups data
+        let modelGroups = {
+            "DeepSeek": [
+                "deepseek/deepseek-chat-v3.1:free",
+                "deepseek/deepseek-r1-0528:free",
+                "deepseek/deepseek-chat-v3-0324:free",
+                "deepseek/deepseek-r1:free",
+                "deepseek/deepseek-r1-distill-llama-70b:free",
+                "deepseek/deepseek-r1-0528-qwen3-8b:free"
+            ],
+            "OpenRouter": [
+                "openrouter/sonoma-sky-alpha",
+                "openrouter/sonoma-dusk-alpha"
+            ],
+            "Tngtech": [
+                "tngtech/deepseek-r1t2-chimera:free",
+                "tngtech/deepseek-r1t-chimera:free"
+            ],
+            "Qwen": [
+                "qwen/qwen3-coder:free",
+                "qwen/qwen3-235b-a22b:free",
+                "qwen/qwen2.5-vl-72b-instruct:free",
+                "qwen/qwen3-14b:free",
+                "qwen/qwen3-30b-a3b:free",
+                "qwen/qwen-2.5-coder-32b-instruct:free",
+                "qwen/qwen-2.5-72b-instruct:free",
+                "qwen/qwq-32b:free",
+                "qwen/qwen3-8b:free",
+                "qwen/qwen3-4b:free",
+                "qwen/qwen2.5-vl-32b-instruct:free",
+                "qwen/qwq-32b-arliai-rpr-v1:free"
+            ],
+            "MoonshotAI": [
+                "moonshotai/kimi-k2:free",
+                "moonshotai/kimi-dev-72b:free",
+                "moonshotai/kimi-vl-a3b-thinking:free"
+            ],
+            "Meta-Llama": [
+                "meta-llama/llama-3.3-70b-instruct:free",
+                "meta-llama/llama-4-maverick:free",
+                "meta-llama/llama-3.1-405b-instruct:free",
+                "meta-llama/llama-3.3-8b-instruct:free",
+                "meta-llama/llama-4-scout:free",
+                "meta-llama/llama-3.2-3b-instruct:free"
+            ],
+            "Google": [
+                "google/gemini-2.0-flash-exp:free",
+                "google/gemma-3-27b-it:free",
+                "google/gemma-3-12b-it:free",
+                "google/gemma-2-9b-it:free",
+                "google/gemma-3n-e2b-it:free",
+                "google/gemma-3-4b-it:free",
+                "google/gemma-3n-e4b-it:free"
+            ],
+            "MistralAI": [
+                "mistralai/mistral-small-3.2-24b-instruct:free",
+                "mistralai/mistral-nemo:free",
+                "mistralai/mistral-7b-instruct:free",
+                "mistralai/mistral-small-3.1-24b-instruct:free",
+                "mistralai/devstral-small-2505:free",
+                "mistralai/mistral-small-24b-instruct-2501:free"
+            ],
+            "CognitiveComputations": [
+                "cognitivecomputations/dolphin-mistral-24b-venice-edition:free",
+                "cognitivecomputations/dolphin3.0-mistral-24b:free",
+                "cognitivecomputations/dolphin3.0-r1-mistral-24b:free"
+            ],
+            "Другие": [
+                "z-ai/glm-4.5-air:free",
+                "microsoft/mai-ds-r1:free",
+                "nvidia/nemotron-nano-9b-v2:free",
+                "openai/gpt-oss-20b:free",
+                "openai/gpt-oss-120b:free",
+                "agentica-org/deepcoder-14b-preview:free",
+                "shisa-ai/shisa-v2-llama3.3-70b:free",
+                "nousresearch/deephermes-3-llama-3-8b-preview:free",
+                "tencent/hunyuan-a13b-instruct:free",
+                "arliai/qwq-32b-arliai-rpr-v1:free"
+            ]
+        };
+
+        let selectedModels = new Set();
+        let currentChatId = null;
+        let chatHistory = {};
+        let isLoading = false;
+        let modelStatuses = {}; // Track model availability
+
+        // Load models from external JSON file
+        async function loadModels() {
+            try {
+                const response = await fetch('/models.json');
+                if (response.ok) {
+                    const data = await response.json();
+                    modelGroups = data.modelGroups || {};
+                    console.log('Models loaded:', Object.keys(modelGroups).length, 'groups');
+                    renderModelGroups();
+                    checkModelAvailability();
+                } else {
+                    console.error('Failed to load models.json');
+                    // Fallback to default models if file not found
+                    loadDefaultModels();
+                }
+            } catch (error) {
+                console.error('Error loading models:', error);
+                loadDefaultModels();
+            }
+        }
+
+        // Fallback default models
+        function loadDefaultModels() {
+            modelGroups = {
+                "DeepSeek": [
+                    "deepseek/deepseek-chat-v3.1:free",
+                    "deepseek/deepseek-r1:free"
+                ],
+                "Google": [
+                    "google/gemini-2.0-flash-exp:free"
+                ]
+            };
+            renderModelGroups();
+        }
+
+        // Check model availability
+        async function checkModelAvailability() {
+            console.log('Checking model availability...');
+            const allModels = Object.values(modelGroups).flat();
+            
+            try {
+                const response = await fetch('/api/models/check', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ models: allModels })
+                });
+
+                if (response.ok) {
+                    const results = await response.json();
+                    results.forEach(result => {
+                        modelStatuses[result.model] = result.available;
+                    });
+                    updateModelStatusUI();
+                } else {
+                    console.error('Failed to check model availability');
+                }
+            } catch (error) {
+                console.error('Error checking models:', error);
+            }
+        }
+
+        // Update UI with model status indicators
+        function updateModelStatusUI() {
+            Object.entries(modelStatuses).forEach(([model, isAvailable]) => {
+                const modelElement = document.getElementById(`model-${model}`);
+                const labelElement = document.querySelector(`label[for="model-${model}"]`);
+                
+                if (modelElement && labelElement) {
+                    const statusIndicator = labelElement.querySelector('.model-status-indicator') || 
+                                          document.createElement('span');
+                    
+                    statusIndicator.className = `model-status-indicator ${isAvailable ? 'status-online' : 'status-offline'}`;
+                    statusIndicator.textContent = isAvailable ? '●' : '●';
+                    statusIndicator.title = isAvailable ? 'Модель доступна' : 'Модель недоступна';
+                    
+                    if (!labelElement.querySelector('.model-status-indicator')) {
+                        labelElement.insertBefore(statusIndicator, labelElement.firstChild);
+                    }
+
+                    // Disable checkbox if model is offline
+                    modelElement.disabled = !isAvailable;
+                    if (!isAvailable && modelElement.checked) {
+                        modelElement.checked = false;
+                        selectedModels.delete(model);
+                        updateSelectedModelsDisplay();
+                    }
+                }
+            });
+        }
+
+        // Initialize the app
+        function init() {
+            loadModels(); // Load models from external file
+            loadChatHistory();
+            updateChatHistoryUI();
+            
+            // Auto-resize textarea
+            const textarea = document.getElementById('messageInput');
+            textarea.addEventListener('input', function() {
+                this.style.height = 'auto';
+                this.style.height = this.scrollHeight + 'px';
+            });
+
+            // Send on Enter (but not Shift+Enter)
+            textarea.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    sendMessage();
+                }
+            });
+        }
+
+        // Render model groups
+        function renderModelGroups() {
+            const container = document.getElementById('modelGroups');
+            container.innerHTML = '';
+
+            Object.entries(modelGroups).forEach(([groupName, models]) => {
+                const groupDiv = document.createElement('div');
+                groupDiv.className = 'model-group';
+                groupDiv.innerHTML = `
+                    <div class="model-group-header" onclick="toggleGroup('${groupName}')">
+                        <span class="model-group-arrow" id="arrow-${groupName}">▶</span>
+                        <span>${groupName}</span>
+                    </div>
+                    <div class="model-list" id="list-${groupName}">
+                        ${models.map(model => `
+                            <div class="model-item">
+                                <input type="checkbox" class="model-checkbox" id="model-${model}" 
+                                       value="${model}" onchange="toggleModel('${model}')">
+                                <label class="model-label" for="model-${model}">${model}</label>
+                                ${modelDescriptions[model] ? 
+                                    `<span class="model-info-icon" onclick="showModelInfo('${model}')" title="Показать информацию о модели">ℹ</span>` : 
+                                    ''
+                                }
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+                container.appendChild(groupDiv);
+            });
+        }
+
+        // Show model information
+        function showModelInfo(modelId) {
+            const info = modelDescriptions[modelId];
+            if (!info) return;
+
+            document.getElementById('modelInfoName').textContent = info.name;
+            document.getElementById('modelInfoPurpose').textContent = info.purpose;
+            document.getElementById('modelInfoSpecialty').textContent = info.specialty;
+            document.getElementById('modelInfoPros').textContent = info.pros;
+            document.getElementById('modelInfoCons').textContent = info.cons;
+
+            const panel = document.getElementById('modelInfoPanel');
+            panel.style.display = 'block';
+            
+            // Smooth scroll to top
+            panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        // Hide model information
+        function hideModelInfo() {
+            document.getElementById('modelInfoPanel').style.display = 'none';
+        }
+
+        // Toggle model group visibility
+        function toggleGroup(groupName) {
+            const list = document.getElementById(`list-${groupName}`);
+            const arrow = document.getElementById(`arrow-${groupName}`);
+            
+            if (list.classList.contains('expanded')) {
+                list.classList.remove('expanded');
+                arrow.classList.remove('expanded');
+            } else {
+                list.classList.add('expanded');
+                arrow.classList.add('expanded');
+            }
+        }
+
+        // Toggle model selection
+        function toggleModel(model) {
+            // Don't allow selection of offline models
+            if (modelStatuses[model] === false) {
+                document.getElementById(`model-${model}`).checked = false;
+                return;
+            }
+
+            if (selectedModels.has(model)) {
+                selectedModels.delete(model);
+            } else {
+                selectedModels.add(model);
+            }
+            updateSelectedModelsDisplay();
+        }
+
+        // Update selected models display
+        function updateSelectedModelsDisplay() {
+            const container = document.getElementById('selectedModels');
+            const list = document.getElementById('selectedModelsList');
+            const noModelsMessage = document.getElementById('noModelsMessage');
+            
+            if (selectedModels.size === 0) {
+                container.style.display = 'none';
+                noModelsMessage.style.display = 'block';
+            } else {
+                container.style.display = 'block';
+                noModelsMessage.style.display = 'none';
+                list.innerHTML = Array.from(selectedModels)
+                    .map(model => `<span class="selected-model-tag">${model.split('/').pop()}</span>`)
+                    .join('');
+            }
+        }
+
+        // Toggle sidebar
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            if (firstMessage.length > maxLength) {
+            sidebar.classList.toggle('hidden');
+        }
+
+        // Start new chat
+        function startNewChat() {
+            currentChatId = generateChatId();
+            chatHistory[currentChatId] = {
+                id: currentChatId,
+                title: 'Новый чат',
+                messages: [],
+                models: Array.from(selectedModels),
+                createdAt: new Date().toISOString()
+            };
+            document.getElementById('messagesContainer').innerHTML = selectedModels.size === 0 
+                ? '<div class="no-models-selected">Выберите модели из боковой панели, чтобы начать чат</div>'
+                : '';
+            saveChatHistory();
+            updateChatHistoryUI();
+        }
+
+        // Generate chat ID
+        function generateChatId() {
+            return 'chat_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+        }
+
+        // Send message
+        async function sendMessage() {
+            if (isLoading || selectedModels.size === 0) return;
+
+            const input = document.getElementById('messageInput');
+            const message = input.value.trim();
+            if (!message) return;
+
+            // If no current chat, start a new one
+            if (!currentChatId) {
+                startNewChat();
+            }
+
+            // Add user message
+            addMessageToUI({ role: 'user', content: message });
+            
+            // Add user message to chat history
+            chatHistory[currentChatId].messages.push({ role: 'user', content: message });
+            
+            // Update chat title if it's the first message
+            if (chatHistory[currentChatId].messages.length === 1) {
+                updateChatTitle(currentChatId, message);
+            }
+
+            input.value = '';
+            input.style.height = 'auto';
+            isLoading = true;
+            updateSendButton();
+
+            try {
+                // Create loading placeholders for each model
+                const loadingMessages = Array.from(selectedModels).map(model => ({
+                    role: 'assistant',
+                    content: 'Загрузка...',
+                    model: model,
+                    isLoading: true
+                }));
+                
+                loadingMessages.forEach(msg => addMessageToUI(msg));
+
+                // Call real API instead of simulation
+                await processAPIResponses(Array.from(selectedModels));
+
+            } catch (error) {
+                console.error('Error sending message:', error);
+                addMessageToUI({
+                    role: 'assistant',
+                    content: 'Произошла ошибка при отправке сообщения.',
+                    model: 'system'
+                });
+            } finally {
+                isLoading = false;
+                updateSendButton();
+                saveChatHistory();
+                updateChatHistoryUI();
+            }
+        }
+
+        // Real API call to backend with improved error handling
+        async function callBackendAPI(models, messages) {
+            console.log('Calling backend with models:', models);
+            console.log('Messages:', messages);
+            
+            try {
+                const response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        models: models,
+                        messages: messages
+                    })
+                });
+
+                console.log('Response status:', response.status);
+
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('Backend error response:', errorText);
+                    throw new Error(`Backend responded with status ${response.status}: ${errorText}`);
+                }
+
+                const result = await response.json();
+                console.log('Backend response:', result);
+                return result;
+                
+            } catch (error) {
+                console.error('Fetch error:', error);
+                
+                // Check if it's a network error
+                if (error.name === 'TypeError' && error.message.includes('fetch')) {
+                    throw new Error(`Не удается подключиться к серверу через nginx прокси. Проверьте настройки nginx`);
+                }
+                
+                throw error;
+            }
+        }
+
+        // Process API responses and update UI with better error handling
+        async function processAPIResponses(models) {
+            const messagesContainer = document.getElementById('messagesContainer');
+            const loadingElements = messagesContainer.querySelectorAll('.loading');
+            
+            try {
+                // Prepare messages for API call
+                const currentChat = chatHistory[currentChatId];
+                if (!currentChat) {
+                    throw new Error('Текущий чат не найден');
+                }
+
+                // Get only user messages for the API call
+                const userMessages = currentChat.messages
+                    .filter(msg => msg.role === 'user')
+                    .map(msg => ({
+                        role: msg.role,
+                        content: msg.content
+                    }));
+
+                console.log('Prepared messages for API:', userMessages);
+
+                const results = await callBackendAPI(models, userMessages);
+                
+                if (!Array.isArray(results)) {
+                    throw new Error('Неверный формат ответа от сервера');
+                }
+
+                // Process results and update UI
+                loadingElements.forEach((element, index) => {
+                    if (index < results.length) {
+                        const result = results[index];
+                        const model = result.model;
+                        
+                        let content;
+                        let hasError = false;
+                        
+                        if (result.error) {
+                            content = `Ошибка модели: ${result.error}`;
+                            hasError = true;
+                            console.error(`Error for model ${model}:`, result.error);
+                        } else if (result.data && result.data.choices && result.data.choices[0] && result.data.choices[0].message) {
+                            content = result.data.choices[0].message.content;
+                        } else {
+                            content = `Получен неожиданный формат ответа от модели ${model}. Ответ: ${JSON.stringify(result.data)}`;
+                            hasError = true;
+                            console.warn(`Unexpected response format for model ${model}:`, result.data);
+                        }
+                        
+                        element.innerHTML = `
+                            <div class="model-name">${model}</div>
+                            <div class="message-content" ${hasError ? 'style="color: #d73a49;"' : ''}>${content}</div>
+                        `;
+                        element.classList.remove('loading');
+                        
+                        // Add to chat history (only successful responses)
+                        if (!hasError && currentChat) {
+                            currentChat.messages.push({
+                                role: 'assistant',
+                                content: content,
+                                model: model
+                            });
+                        }
+                    }
+                });
+                
+            } catch (error) {
+                console.error('API Error:', error);
+                
+                // Show error in all loading elements
+                loadingElements.forEach((element, index) => {
+                    if (index < models.length) {
+                        const model = models[index];
+                        element.innerHTML = `
+                            <div class="model-name">${model}</div>
+                            <div class="message-content" style="color: #d73a49;">
+                                ${error.message}
+                            </div>
+                        `;
+                        element.classList.remove('loading');
+                    }
+                });
+            }
+        }
+
+        // Add message to UI
+        function addMessageToUI(message) {
+            const container = document.getElementById('messagesContainer');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'message';
+
+            if (message.role === 'user') {
+                messageDiv.innerHTML = `
+                    <div class="message-user">
+                        <div class="message-content">${message.content}</div>
+                    </div>
+                `;
+            } else {
+                messageDiv.innerHTML = `
+                    <div class="message-assistant ${message.isLoading ? 'loading' : ''}">
+                        ${message.model ? `<div class="model-name">${message.model}</div>` : ''}
+                        <div class="message-content">${message.content}</div>
+                    </div>
+                `;
+            }
+
+            container.appendChild(messageDiv);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        // Update send button state
+        function updateSendButton() {
+            const button = document.getElementById('sendButton');
+            button.disabled = isLoading || selectedModels.size === 0;
+        }
+
+        // Chat history management
+        function saveChatHistory() {
+            try {
+                localStorage.setItem('llm_hub_chat_history', JSON.stringify(chatHistory));
+            } catch (error) {
+                console.error('Error saving chat history:', error);
+            }
+        }
+
+        function loadChatHistory() {
+            try {
+                const saved = localStorage.getItem('llm_hub_chat_history');
+                if (saved) {
+                    chatHistory = JSON.parse(saved);
+                }
+            } catch (error) {
+                console.error('Error loading chat history:', error);
+                chatHistory = {};
+            }
+        }
+
+        function updateChatHistoryUI() {
+            const container = document.getElementById('chatHistoryList');
+            container.innerHTML = '';
+
+            const chats = Object.values(chatHistory).sort((a, b) => 
+                new Date(b.createdAt) - new Date(a.createdAt)
+            );
+
+            chats.forEach(chat => {
+                const chatDiv = document.createElement('div');
+                chatDiv.className = `chat-item ${chat.id === currentChatId ? 'active' : ''}`;
+                chatDiv.innerHTML = `
+                    <span onclick="selectChat('${chat.id}')">${chat.title}</span>
+                    <button class="delete-chat" onclick="deleteChat('${chat.id}')">×</button>
+                `;
+                container.appendChild(chatDiv);
+            });
+        }
+
+        function selectChat(chatId) {
+            currentChatId = chatId;
+            const chat = chatHistory[chatId];
+            
+            // Clear current messages
+            const container = document.getElementById('messagesContainer');
+            container.innerHTML = '';
+            
+            // Restore selected models
+            selectedModels = new Set(chat.models || []);
+            updateSelectedModelsUI();
+            updateSelectedModelsDisplay();
+            
+            // Restore messages
+            chat.messages.forEach(message => addMessageToUI(message));
+            
+            updateChatHistoryUI();
+        }
+
+        function updateSelectedModelsUI() {
+            // Update checkboxes
+            document.querySelectorAll('.model-checkbox').forEach(checkbox => {
+                checkbox.checked = selectedModels.has(checkbox.value);
+            });
+        }
+
+        function deleteChat(chatId) {
+            if (confirm('Удалить этот чат?')) {
+                delete chatHistory[chatId];
+                if (currentChatId === chatId) {
+                    currentChatId = null;
+                    document.getElementById('messagesContainer').innerHTML = 
+                        '<div class="no-models-selected">Выберите модели из боковой панели, чтобы начать чат</div>';
+                }
+                saveChatHistory();
+                updateChatHistoryUI();
+            }
+        }
+
+        function updateChatTitle(chatId, firstMessage) {
+            const maxLength = 30;
+            let title = firstMessage.substring(0, maxLength);
+                title += '...';
+            }
+            chatHistory[chatId].title = title;
+            saveChatHistory();
+            updateChatHistoryUI();
+        }
+
+        // Initialize app when page loads
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>

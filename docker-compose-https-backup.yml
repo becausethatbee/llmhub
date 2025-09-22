@@ -1,0 +1,60 @@
+version: '3.8'
+
+services:
+  # Backend сервис
+  llmhub_backend:
+    build: 
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: llmhub_backend
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - HOST=0.0.0.0
+      - USE_HTTPS=true
+      - SSL_KEY_PATH=/app/ssl/private.key
+      - SSL_CERT_PATH=/app/ssl/certificate.crt
+      - HTTP_REFERER=https://84.21.191.54
+    env_file:
+      - ./backend/.env
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+      - ./ssl:/app/ssl:ro  # Монтируем SSL сертификаты
+    restart: unless-stopped
+    networks:
+      - llmhub-network
+    healthcheck:
+      test: ["CMD", "curl", "-k", "-f", "https://localhost:3000/api/status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Frontend сервис (nginx)
+  llmhub_frontend:
+    image: nginx:alpine
+    container_name: llmhub_frontend
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./ssl:/etc/nginx/ssl:ro  # Монтируем SSL сертификаты
+      - ./models.json:/etc/nginx/data/models.json:ro  # Монтируем файл с моделями
+    depends_on:
+      - llmhub_backend
+    restart: unless-stopped
+    networks:
+      - llmhub-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-check-certificate", "--quiet", "--tries=1", "--spider", "https://localhost/api/status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+networks:
+  llmhub-network:
+    driver: bridge

@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LLM HUB</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background-color: #faf9f6;
+            color: #2d2d2d;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .container {
+            display: flex;
+            height: 100vh;
+        }
+
+        .sidebar {
+            width: 300px;
+            background-color: #f7f5f1;
+            border-right: 1px solid #e8e4de;
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.3s ease;
+            position: relative;
+            z-index: 10;
+        }
+
+        .sidebar.hidden {
+            transform: translateX(-100%);
+        }
+
+        .sidebar-header {
+            padding: 20px;
+            border-bottom: 1px solid #e8e4de;
+        }
+
+        .new-chat-btn {
+            width: 100%;
+            padding: 12px 16px;
+            background-color: #2d2d2d;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: background-color 0.2s;
+        }
+
+        .new-chat-btn:hover {
+            background-color: #404040;
+        }
+
+        .model-selection {
+            padding: 20px;
+            border-bottom: 1px solid #e8e4de;
+            max-height: 350px;
+            overflow-y: auto;
+        }
+
+        .model-group {
+            margin-bottom: 16px;
+        }
+
+        .model-group-header {
+            display: flex;
+            align-items: center;
+            padding: 10px 14px;
+            background-color: #f0ede7;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: background-color 0.2s;
+        }
+
+        .model-group-header:hover {
+            background-color: #ebe7e0;
+        }
+
+        .model-group-arrow {
+            margin-right: 8px;
+            transition: transform 0.2s;
+        }
+
+        .model-group-arrow.expanded {
+            transform: rotate(90deg);
+        }
+
+        .model-list {
+            display: none;
+            padding: 8px 0 0 20px;
+        }
+
+        .model-list.expanded {
+            display: block;
+        }
+
+        .model-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+            padding: 6px 8px;
+            border-radius: 4px;
+            transition: background-color 0.2s;
+        }
+
+        .model-item:hover {
+            background-color: #f8f6f0;
+        }
+
+        .model-checkbox {
+            margin-right: 10px;
+            accent-color: #2d2d2d;
+            transform: scale(1.2);
+        }
+
+        .model-checkbox:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .model-label {
+            font-size: 14px;
+            color: #555;
+            cursor: pointer;
+            flex: 1;
+            line-height: 1.4;
+            transition: color 0.2s;
+        }
+
+        .model-label:hover {
+            color: #2d2d2d;
+        }
+
+        .model-label.disabled {
+            opacity: 0.6;
+            text-decoration: line-through;
+        }
+
+        .model-status-indicator {
+            display: inline-block;
+            margin-right: 8px;
+            font-size: 10px;
+            vertical-align: middle;
+        }
+
+        .model-status-indicator.status-online {
+            color: #22863a;
+        }
+
+        .model-status-indicator.status-offline {
+            color: #d73a49;
+        }
+
+        .selected-models {
+            padding: 12px 20px;
+            background-color: #f0ede7;
+            border-bottom: 1px solid #e8e4de;
+            font-size: 12px;
+        }
+
+        .selected-models-title {
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #2d2d2d;
+        }
+
+        .selected-model-tag {
+            display: inline-block;
+            background-color: #2d2d2d;
+            color: white;
+            padding: 4px 8px;
+            margin: 2px;
+            border-radius: 12px;
+            font-size: 11px;
+        }
+
+        .chat-history {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        .chat-history-title {
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: #2d2d2d;
+        }
+
+        .chat-item {
+            padding: 8px 12px;
+            margin-bottom: 4px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: background-color 0.2s;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .chat-item:hover {
+            background-color: #f0ede7;
+        }
+
+        .chat-item.active {
+            background-color: #2d2d2d;
+            color: white;
+        }
+
+        .delete-chat {
+            opacity: 0;
+            transition: opacity 0.2s;
+            background: none;
+            border: none;
+            color: inherit;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .chat-item:hover .delete-chat {
+            opacity: 1;
+        }
+
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            transition: margin-left 0.3s ease;
+        }
+
+        .main-content.expanded {
+            margin-left: -300px;
+        }
+
+        .header {
+            display: flex;
+            align-items: center;
+            padding: 20px 24px;
+            border-bottom: 1px solid #e8e4de;
+            background-color: #faf9f6;
+        }
+
+        .toggle-sidebar {
+            background: none;
+            border: none;
+            cursor: pointer;
+            margin-right: 16px;
+            font-size: 18px;
+            color: #2d2d2d;
+            padding: 8px;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.2s, transform 0.3s ease;
+        }
+
+        .toggle-sidebar:hover {
+            background-color: #f0ede7;
+        }
+
+        .toggle-sidebar.rotated {
+            transform: rotate(180deg);
+        }
+
+        .logo {
+            font-size: 20px;
+            font-weight: 700;
+            color: #2d2d2d;
+        }
+
+        .chat-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .messages-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+        }
+
+        .message {
+            margin-bottom: 24px;
+            max-width: 100%;
+        }
+
+        .message-user {
+            background-color: #f0ede7;
+            padding: 16px 20px;
+            border-radius: 18px 18px 4px 18px;
+            margin-left: auto;
+            margin-right: 0;
+            max-width: 70%;
+        }
+
+        .messages-grid {
+            display: grid;
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .messages-grid.single {
+            grid-template-columns: 1fr;
+        }
+
+        .messages-grid.dual {
+            grid-template-columns: 1fr 1fr;
+        }
+
+        .messages-grid.triple {
+            grid-template-columns: repeat(3, 1fr);
+        }
+
+        .messages-grid.quad {
+            grid-template-columns: repeat(2, 1fr);
+        }
+
+        .message-assistant {
+            background-color: white;
+            border: 1px solid #e8e4de;
+            padding: 20px;
+            border-radius: 12px;
+        }
+
+        .model-name {
+            font-size: 12px;
+            font-weight: 600;
+            color: #666;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .message-content {
+            line-height: 1.6;
+            font-size: 15px;
+        }
+
+        .input-container {
+            padding: 24px;
+            border-top: 1px solid #e8e4de;
+            background-color: #faf9f6;
+        }
+
+        .input-wrapper {
+            max-width: 800px;
+            margin: 0 auto;
+            position: relative;
+        }
+
+        .message-input {
+            width: 100%;
+            padding: 16px 60px 16px 20px;
+            border: 1px solid #e8e4de;
+            border-radius: 24px;
+            font-size: 15px;
+            font-family: inherit;
+            background-color: white;
+            resize: none;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .message-input:focus {
+            border-color: #2d2d2d;
+        }
+
+        .send-button {
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 40px;
+            height: 40px;
+            background-color: #2d2d2d;
+            border: none;
+            border-radius: 20px;
+            color: white;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.2s;
+        }
+
+        .send-button:hover:not(:disabled) {
+            background-color: #404040;
+        }
+
+        .send-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .loading {
+            display: flex;
+            align-items: center;
+            font-style: italic;
+            color: #666;
+        }
+
+        .loading::after {
+            content: '';
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            margin-left: 8px;
+            border: 2px solid #ddd;
+            border-top: 2px solid #666;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .no-models-selected {
+            text-align: center;
+            color: #666;
+            font-style: italic;
+            margin-top: 100px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <button class="new-chat-btn" onclick="startNewChat()">+ Новый чат</button>
+            </div>
+            
+            <div class="selected-models" id="selectedModels" style="display: none;">
+                <div class="selected-models-title">Выбранные модели:</div>
+                <div id="selectedModelsList"></div>
+            </div>
+
+            <div class="model-selection">
+                <div id="modelGroups"></div>
+            </div>
+
+            <div class="chat-history">
+                <div class="chat-history-title">История чатов</div>
+                <div id="chatHistoryList"></div>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div class="header">
+                <button class="toggle-sidebar" onclick="toggleSidebar()">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M3 12h18m-9-9l9 9-9 9"/>
+                    </svg>
+                </button>
+                <div class="logo">LLM HUB</div>
+            </div>
+
+            <div class="chat-container">
+                <div class="messages-container" id="messagesContainer">
+                    <div class="no-models-selected" id="noModelsMessage">
+                        Выберите модели из боковой панели, чтобы начать чат
+                    </div>
+                </div>
+
+                <div class="input-container">
+                    <div class="input-wrapper">
+                        <textarea class="message-input" id="messageInput" placeholder="Введите ваше сообщение..." rows="1"></textarea>
+                        <button class="send-button" id="sendButton" onclick="sendMessage()">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Глобальные переменные
+        let selectedModels = new Set();
+        let currentChatId = null;
+        let chatHistory = {};
+        let isLoading = false;
+        let modelGroups = {};
+        let modelStatuses = {};
+
+        // ГЛОБАЛЬНЫЕ ФУНКЦИИ (доступны для onclick)
+        function toggleSidebar() {
+            console.log('toggleSidebar called');
+            const sidebar = document.getElementById('sidebar');
+            const toggleButton = document.querySelector('.toggle-sidebar');
+            
+            if (sidebar.classList.contains('hidden')) {
+                sidebar.classList.remove('hidden');
+                toggleButton.classList.remove('rotated');
+            } else {
+                sidebar.classList.add('hidden');
+                toggleButton.classList.add('rotated');
+            }
+            
+            console.log('Sidebar toggled. Hidden:', sidebar.classList.contains('hidden'));
+        }
+
+        function startNewChat() {
+            console.log('startNewChat called');
+            currentChatId = generateChatId();
+            chatHistory[currentChatId] = {
+                id: currentChatId,
+                title: 'Новый чат',
+                messages: [],
+                models: Array.from(selectedModels),
+                createdAt: new Date().toISOString()
+            };
+            document.getElementById('messagesContainer').innerHTML = selectedModels.size === 0 
+                ? '<div class="no-models-selected">Выберите модели из боковой панели, чтобы начать чат</div>'
+                : '';
+            saveChatHistory();
+            updateChatHistoryUI();
+        }
+
+        function toggleGroup(groupName) {
+            const list = document.getElementById(`list-${groupName}`);
+            const arrow = document.getElementById(`arrow-${groupName}`);
+            
+            if (list.classList.contains('expanded')) {
+                list.classList.remove('expanded');
+                arrow.classList.remove('expanded');
+            } else {
+                list.classList.add('expanded');
+                arrow.classList.add('expanded');
+            }
+        }
+
+        function toggleModel(model) {
+            if (modelStatuses[model] === false) {
+                const modelElement = document.getElementById(`model-${model}`);
+                if (modelElement) {
+                    modelElement.checked = false;
+                }
+                return;
+            }
+
+            if (selectedModels.has(model)) {
+                selectedModels.delete(model);
+            } else {
+                selectedModels.add(model);
+            }
+            updateSelectedModelsDisplay();
+        }
+
+        function sendMessage() {
+            console.log('sendMessage called');
+            if (isLoading || selectedModels.size === 0) return;
+
+            const input = document.getElementById('messageInput');
+            const message = input.value.trim();
+            if (!message) return;
+
+            if (!currentChatId) {
+                startNewChat();
+            }
+
+            addMessageToUI({ role: 'user', content: message });
+            
+            if (!chatHistory[currentChatId]) {
+                chatHistory[currentChatId] = { messages: [] };
+            }
+            
+            chatHistory[currentChatId].messages.push({ role: 'user', content: message });
+            
+            if (chatHistory[currentChatId].messages.length === 1) {
+                updateChatTitle(currentChatId, message);
+            }
+
+            input.value = '';
+            input.style.height = 'auto';
+            isLoading = true;
+            updateSendButton();
+
+            // Запускаем обработку API запросов
+            const modelsArray = Array.from(selectedModels);
+            processAPIResponses(modelsArray);
+        }
+
+        async function processAPIResponses(models) {
+            const messagesContainer = document.getElementById('messagesContainer');
+            
+            // Сначала создаем loading элементы
+            const loadingMessages = models.map(model => ({
+                role: 'assistant',
+                content: 'Загрузка...',
+                model: model,
+                isLoading: true
+            }));
+            
+            addMultipleMessagesToUI(loadingMessages);
+            
+            try {
+                const currentChat = chatHistory[currentChatId];
+                if (!currentChat) {
+                    throw new Error('Текущий чат не найден');
+                }
+
+                // Подготавливаем сообщения для API - только пользовательские
+                const userMessages = currentChat.messages
+                    .filter(msg => msg.role === 'user')
+                    .map(msg => ({
+                        role: msg.role,
+                        content: msg.content
+                    }));
+
+                console.log('Prepared messages for API:', userMessages);
+
+                const results = await callBackendAPI(models, userMessages);
+                
+                if (!Array.isArray(results)) {
+                    throw new Error('Неверный формат ответа от сервера');
+                }
+
+                console.log('Processing API results:', results);
+
+                // Теперь найдем loading элементы для замены по времени создания (последние элементы)
+                const allMessageElements = messagesContainer.querySelectorAll('.message-assistant');
+                const loadingElements = Array.from(allMessageElements).slice(-models.length); // Берем последние N элементов
+                
+                console.log('Found elements to update:', loadingElements.length);
+
+                // Заменяем loading элементы на реальные ответы
+                loadingElements.forEach((element, index) => {
+                    if (index < results.length) {
+                        const result = results[index];
+                        const model = result.model;
+                        
+                        let content;
+                        let hasError = false;
+                        
+                        if (result.error) {
+                            content = `Ошибка модели: ${result.error}`;
+                            hasError = true;
+                            console.error(`Error for model ${model}:`, result.error);
+                        } else if (result.data && result.data.choices && result.data.choices[0] && result.data.choices[0].message) {
+                            content = result.data.choices[0].message.content;
+                        } else {
+                            content = `Получен неожиданный формат ответа от модели ${model}`;
+                            hasError = true;
+                            console.warn(`Unexpected response format for model ${model}:`, result.data);
+                        }
+                        
+                        element.innerHTML = `
+                            <div class="model-name">${formatModelName(model)}</div>
+                            <div class="message-content" ${hasError ? 'style="color: #d73a49;"' : ''}>${content}</div>
+                        `;
+                        element.classList.remove('loading');
+                        
+                        // Добавляем в историю только успешные ответы
+                        if (!hasError && currentChat) {
+                            currentChat.messages.push({
+                                role: 'assistant',
+                                content: content,
+                                model: model
+                            });
+                        }
+                    }
+                });
+                
+            } catch (error) {
+                console.error('API Error:', error);
+                
+                // Заменяем последние элементы на сообщения об ошибке
+                const allMessageElements = messagesContainer.querySelectorAll('.message-assistant');
+                const loadingElements = Array.from(allMessageElements).slice(-models.length);
+                
+                loadingElements.forEach((element, index) => {
+                    if (index < models.length) {
+                        const model = models[index];
+                        element.innerHTML = `
+                            <div class="model-name">${formatModelName(model)}</div>
+                            <div class="message-content" style="color: #d73a49;">
+                                Ошибка: ${error.message}
+                            </div>
+                        `;
+                        element.classList.remove('loading');
+                    }
+                });
+                
+            } finally {
+                isLoading = false;
+                updateSendButton();
+                saveChatHistory();
+                updateChatHistoryUI();
+            }
+        }
+
+        async function callBackendAPI(models, messages) {
+            console.log('Calling backend with models:', models);
+            console.log('Messages:', messages);
+            
+            try {
+                const response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        models: models,
+                        messages: messages
+                    })
+                });
+
+                console.log('Response status:', response.status);
+
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('Backend error response:', errorText);
+                    throw new Error(`Backend responded with status ${response.status}: ${errorText}`);
+                }
+
+                const result = await response.json();
+                console.log('Backend response:', result);
+                return result;
+                
+            } catch (error) {
+                console.error('Fetch error:', error);
+                
+                if (error.name === 'TypeError' && error.message.includes('fetch')) {
+                    throw new Error(`Не удается подключиться к серверу через nginx прокси. Проверьте настройки nginx`);
+                }
+                
+                throw error;
+            }
+        }
+
+        function selectChat(chatId) {
+            currentChatId = chatId;
+            const chat = chatHistory[chatId];
+            
+            const container = document.getElementById('messagesContainer');
+            container.innerHTML = '';
+            
+            selectedModels = new Set(chat.models || []);
+            updateSelectedModelsUI();
+            updateSelectedModelsDisplay();
+            
+            const messages = chat.messages || [];
+            messages.forEach(message => addMessageToUI(message));
+            
+            updateChatHistoryUI();
+        }
+
+        function deleteChat(chatId) {
+            if (confirm('Удалить этот чат?')) {
+                delete chatHistory[chatId];
+                if (currentChatId === chatId) {
+                    currentChatId = null;
+                    document.getElementById('messagesContainer').innerHTML = 
+                        '<div class="no-models-selected">Выберите модели из боковой панели, чтобы начать чат</div>';
+                }
+                saveChatHistory();
+                updateChatHistoryUI();
+            }
+        }
+
+        // ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
+        function formatModelName(modelId) {
+            let name = modelId.split('/').pop() || modelId;
+            name = name.replace(/:free$/, '');
+            return name;
+        }
+
+        function generateChatId() {
+            return 'chat_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+        }
+
+        function updateSelectedModelsDisplay() {
+            const container = document.getElementById('selectedModels');
+            const list = document.getElementById('selectedModelsList');
+            const noModelsMessage = document.getElementById('noModelsMessage');
+            
+            // Проверяем существование всех элементов
+            if (!container || !list || !noModelsMessage) {
+                console.warn('Some UI elements not found:', {
+                    container: !!container,
+                    list: !!list, 
+                    noModelsMessage: !!noModelsMessage
+                });
+                return;
+            }
+            
+            if (selectedModels.size === 0) {
+                container.style.display = 'none';
+                noModelsMessage.style.display = 'block';
+            } else {
+                container.style.display = 'block';
+                noModelsMessage.style.display = 'none';
+                list.innerHTML = Array.from(selectedModels)
+                    .map(model => `<span class="selected-model-tag">${formatModelName(model)}</span>`)
+                    .join('');
+            }
+        }
+
+        function addMessageToUI(message) {
+            const container = document.getElementById('messagesContainer');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'message';
+
+            if (message.role === 'user') {
+                messageDiv.innerHTML = `
+                    <div class="message-user">
+                        <div class="message-content">${message.content}</div>
+                    </div>
+                `;
+            } else {
+                messageDiv.innerHTML = `
+                    <div class="message-assistant">
+                        ${message.model ? `<div class="model-name">${formatModelName(message.model)}</div>` : ''}
+                        <div class="message-content">${message.content}</div>
+                    </div>
+                `;
+            }
+
+            container.appendChild(messageDiv);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function addMultipleMessagesToUI(messages) {
+            const container = document.getElementById('messagesContainer');
+            const gridDiv = document.createElement('div');
+            gridDiv.className = 'message';
+
+            const messagesGrid = document.createElement('div');
+            messagesGrid.className = 'messages-grid';
+
+            const modelCount = messages.length;
+            if (modelCount === 1) {
+                messagesGrid.classList.add('single');
+            } else if (modelCount === 2) {
+                messagesGrid.classList.add('dual');
+            } else if (modelCount === 3) {
+                messagesGrid.classList.add('triple');
+            } else {
+                messagesGrid.classList.add('quad');
+            }
+
+            messages.forEach(message => {
+                const messageDiv = document.createElement('div');
+                messageDiv.className = `message-assistant ${message.isLoading ? 'loading' : ''}`;
+                messageDiv.innerHTML = `
+                    ${message.model ? `<div class="model-name">${formatModelName(message.model)}</div>` : ''}
+                    <div class="message-content">${message.content}</div>
+                `;
+                messagesGrid.appendChild(messageDiv);
+            });
+
+            gridDiv.appendChild(messagesGrid);
+            container.appendChild(gridDiv);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function updateSendButton() {
+            const button = document.getElementById('sendButton');
+            button.disabled = isLoading || selectedModels.size === 0;
+        }
+
+        function renderModelGroups() {
+            const container = document.getElementById('modelGroups');
+            container.innerHTML = '';
+
+            Object.entries(modelGroups).forEach(([groupName, models]) => {
+                const groupDiv = document.createElement('div');
+                groupDiv.className = 'model-group';
+                groupDiv.innerHTML = `
+                    <div class="model-group-header" onclick="toggleGroup('${groupName}')">
+                        <span class="model-group-arrow" id="arrow-${groupName}">▶</span>
+                        <span>${groupName}</span>
+                    </div>
+                    <div class="model-list" id="list-${groupName}">
+                        ${models.map(model => {
+                            const cleanName = formatModelName(model);
+                            return `
+                                <div class="model-item">
+                                    <input type="checkbox" class="model-checkbox" id="model-${model}" 
+                                           value="${model}" onchange="toggleModel('${model}')">
+                                    <label class="model-label" for="model-${model}">${cleanName}</label>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                `;
+                container.appendChild(groupDiv);
+            });
+        }
+
+        function loadModels() {
+            // Загрузка из внешнего файла models.json
+            fetch('/models.json')
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    modelGroups = data.modelGroups || {};
+                    console.log('Models loaded from file:', Object.keys(modelGroups).length, 'groups');
+                    renderModelGroups();
+                    checkModelAvailability();
+                })
+                .catch(error => {
+                    console.error('Error loading models.json:', error);
+                    // Fallback к демо моделям если файл недоступен
+                    loadDemoModels();
+                });
+        }
+
+        function loadDemoModels() {
+            // Fallback демо модели если models.json недоступен
+            modelGroups = {
+                "DeepSeek": [
+                    "deepseek/deepseek-chat-v3.1:free",
+                    "deepseek/deepseek-r1:free"
+                ],
+                "Google": [
+                    "google/gemini-2.0-flash-exp:free",
+                    "google/gemma-3-27b-it:free"
+                ],
+                "Qwen": [
+                    "qwen/qwen3-coder:free",
+                    "qwen/qwen3-8b:free"
+                ]
+            };
+            console.log('Fallback demo models loaded:', Object.keys(modelGroups).length, 'groups');
+            renderModelGroups();
+        }
+
+        function checkModelAvailability() {
+            console.log('Checking model availability...');
+            const allModels = Object.values(modelGroups).flat();
+            
+            fetch('/api/models/check', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ models: allModels })
+            })
+            .then(response => {
+                if (response.ok) {
+                    return response.json();
+                } else {
+                    throw new Error('Failed to check model availability');
+                }
+            })
+            .then(results => {
+                results.forEach(result => {
+                    modelStatuses[result.model] = result.available;
+                });
+                updateModelStatusUI();
+                console.log('Model status check completed');
+            })
+            .catch(error => {
+                console.error('Error checking models:', error);
+                // Если проверка не удалась, считаем все модели доступными
+                const allModels = Object.values(modelGroups).flat();
+                allModels.forEach(model => {
+                    modelStatuses[model] = true;
+                });
+                updateModelStatusUI();
+            });
+        }
+
+        function updateModelStatusUI() {
+            Object.entries(modelStatuses).forEach(([model, isAvailable]) => {
+                const modelElement = document.getElementById(`model-${model}`);
+                const labelElement = document.querySelector(`label[for="model-${model}"]`);
+                
+                if (modelElement && labelElement) {
+                    const statusIndicator = labelElement.querySelector('.model-status-indicator') || 
+                                          document.createElement('span');
+                    
+                    statusIndicator.className = `model-status-indicator ${isAvailable ? 'status-online' : 'status-offline'}`;
+                    statusIndicator.textContent = isAvailable ? '●' : '●';
+                    statusIndicator.title = isAvailable ? 'Модель доступна' : 'Модель недоступна';
+                    
+                    if (!labelElement.querySelector('.model-status-indicator')) {
+                        labelElement.insertBefore(statusIndicator, labelElement.firstChild);
+                    }
+
+                    modelElement.disabled = !isAvailable;
+                    if (!isAvailable && modelElement.checked) {
+                        modelElement.checked = false;
+                        selectedModels.delete(model);
+                        updateSelectedModelsDisplay();
+                    }
+                }
+            });
+        }
+
+        function updateSelectedModelsUI() {
+            document.querySelectorAll('.model-checkbox').forEach(checkbox => {
+                checkbox.checked = selectedModels.has(checkbox.value);
+            });
+        }
+
+        function saveChatHistory() {
+            try {
+                localStorage.setItem('llm_hub_chat_history', JSON.stringify(chatHistory));
+            } catch (error) {
+                console.error('Error saving chat history:', error);
+            }
+        }
+
+        function loadChatHistory() {
+            try {
+                const saved = localStorage.getItem('llm_hub_chat_history');
+                if (saved) {
+                    chatHistory = JSON.parse(saved);
+                }
+            } catch (error) {
+                console.error('Error loading chat history:', error);
+                chatHistory = {};
+            }
+        }
+
+        function updateChatHistoryUI() {
+            const container = document.getElementById('chatHistoryList');
+            container.innerHTML = '';
+
+            const chats = Object.values(chatHistory).sort((a, b) => 
+                new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+            );
+
+            chats.forEach(chat => {
+                const chatDiv = document.createElement('div');
+                chatDiv.className = `chat-item ${chat.id === currentChatId ? 'active' : ''}`;
+                chatDiv.innerHTML = `
+                    <span onclick="selectChat('${chat.id}')">${chat.title || 'Новый чат'}</span>
+                    <button class="delete-chat" onclick="deleteChat('${chat.id}')">×</button>
+                `;
+                container.appendChild(chatDiv);
+            });
+        }
+
+        function updateChatTitle(chatId, firstMessage) {
+            const maxLength = 30;
+            let title = firstMessage.substring(0, maxLength);
+            if (firstMessage.length > maxLength) {
+                title += '...';
+            }
+            if (chatHistory[chatId]) {
+                chatHistory[chatId].title = title;
+                saveChatHistory();
+                updateChatHistoryUI();
+            }
+        }
+
+        // ИНИЦИАЛИЗАЦИЯ
+        function init() {
+            console.log('Initializing LLM HUB...');
+            loadModels();
+            loadChatHistory();
+            updateChatHistoryUI();
+            
+            const textarea = document.getElementById('messageInput');
+            textarea.addEventListener('input', function() {
+                this.style.height = 'auto';
+                this.style.height = this.scrollHeight + 'px';
+            });
+
+            textarea.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    sendMessage();
+                }
+            });
+            
+            console.log('LLM HUB initialized successfully');
+        }
+
+        // Запуск при загрузке страницы
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>

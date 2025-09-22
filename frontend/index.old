@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LLM HUB</title>
+    <style>
+        body { font-family: sans-serif; margin: 0; display: flex; min-height: 100vh; background-color: #f7f5f2; }
+        #sidebar { width: 250px; background-color: #e0e0e0; padding: 15px; border-right: 1px solid #ccc; display: flex; flex-direction: column; transition: transform 0.3s ease-in-out; }
+        #sidebar.hidden { transform: translateX(-100%); width: 0; padding: 0; }
+        #main-content { flex-grow: 1; display: flex; flex-direction: column; background-color: #fff; border-radius: 8px; margin: 15px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        #header { padding: 10px 15px; border-bottom: 1px solid #eee; display: flex; align-items: center; }
+        #chat-area { flex-grow: 1; padding: 15px; overflow-y: auto; }
+        #input-area { display: flex; padding: 15px; border-top: 1px solid #eee; }
+        #message-input { flex-grow: 1; padding: 10px; border: 1px solid #ccc; border-radius: 4px; margin-right: 10px; }
+        #send-button { padding: 10px 15px; background-color: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        #send-button:hover { background-color: #0056b3; }
+        .model-group-title { font-weight: bold; margin-top: 10px; cursor: pointer; }
+        .model-list-item { margin-left: 15px; cursor: pointer; }
+        .model-info { padding: 15px; border-top: 1px solid #eee; background-color: #f9f9f9; }
+        .chat-history-item { padding: 8px 0; cursor: pointer; border-bottom: 1px dashed #ccc; }
+        .chat-history-item:hover { background-color: #f0f0f0; }
+        .toggle-sidebar-button { background: none; border: none; font-size: 24px; cursor: pointer; margin-right: 10px; }
+        .message-bubble { padding: 8px 12px; border-radius: 15px; margin-bottom: 8px; max-width: 80%; }
+        .user-message { background-color: #007bff; color: white; align-self: flex-end; margin-left: auto; }
+        .ai-message { background-color: #e2e6ea; color: #333; align-self: flex-start; }
+        .model-tag { font-size: 0.8em; color: #666; margin-top: -5px; margin-bottom: 5px; }
+    </style>
+</head>
+<body>
+    <div id="sidebar">
+        <button class="toggle-sidebar-button" onclick="toggleSidebar()">☰</button>
+        <h3>LLM HUB</h3>
+        <button onclick="newChat()">Новый чат</button>
+        <h4>Выбор моделей</h4>
+        <div id="model-selection">
+            </div>
+        <h4>История чатов</h4>
+        <div id="chat-history">
+            </div>
+        <button onclick="clearAllChats()">Очистить все чаты</button>
+    </div>
+
+    <div id="main-content">
+        <div id="header">
+            <span id="current-chat-title">Новый чат</span>
+            <div id="selected-models-display" style="margin-left: auto; font-size: 0.9em; color: #555;"></div>
+        </div>
+        <div id="chat-area">
+            </div>
+        <div id="input-area">
+            <textarea id="message-input" placeholder="Введите ваше сообщение..." rows="1"></textarea>
+            <button id="send-button" onclick="sendMessage()">Отправить</button>
+        </div>
+        <div id="model-info" class="model-info" style="display: none;">
+            <h4>Описание модели: <span id="model-info-title"></span></h4>
+            <p><strong class="model-info-label">Описание:</strong> <span id="model-info-description"></span></p>
+            <p><strong class="model-info-label">Ключевые особенности:</strong> <span id="model-info-features"></span></p>
+            <p><strong class="model-info-label">Лучшие сценарии использования:</strong> <span id="model-info-usecases"></span></p>
+            <p><strong class="model-info-label">Плюсы:</strong> <span id="model-info-pros"></span></p>
+            <p><strong class="model-info-label">Минусы:</strong> <span id="model-info-cons"></span></p>
+        </div>
+    </div>
+
+    <script>
+        const modelsData = {
+            "DeepSeek": [
+                { id: "deepseek/deepseek-chat-v3.1:free", description: "Модель для общего назначения, хорошо подходит для диалогов.", features: "Глубокое понимание контекста, многоязычность.", usecases: "Чат-боты, генерация контента, программирование.", pros: "Высокое качество ответов, хорошо понимает русский язык.", cons: "Может быть медленнее конкурентов.", api_name: "deepseek/deepseek-chat-v3.1:free" },
+                { id: "deepseek/deepseek-r1-0528:free", description: "Модель общего назначения с упором на скорость.", features: "Быстрая генерация, неплохое качество.", usecases: "Быстрые ответы, простые задачи.", pros: "Высокая скорость.", cons: "Менее глубокое понимание контекста.", api_name: "deepseek/deepseek-r1-0528:free" },
+                { id: "deepseek/deepseek-chat-v3-0324:free", description: "Более старая, но стабильная версия модели v3.", features: "Надежность, хороша для диалогов.", usecases: "Общие чат-задачи.", pros: "Стабильная работа.", cons: "Устаревшие знания.", api_name: "deepseek/deepseek-chat-v3-0324:free" },
+                { id: "deepseek/deepseek-r1:free", description: "Базовая модель DeepSeek R1.", features: "Фундаментальная модель.", usecases: "Исследования, общие задачи.", pros: "Гибкость.", cons: "Может требовать доработки.", api_name: "deepseek/deepseek-r1:free" },
+                { id: "deepseek/deepseek-r1-distill-llama-70b:free", description: "Дистиллированная версия Llama 70B, оптимизированная DeepSeek.", features: "Эффективность, сильная база Llama.", usecases: "Смешанные задачи.", pros: "Оптимизация, скорость.", cons: "Потенциальные артефакты дистилляции.", api_name: "deepseek/deepseek-r1-distill-llama-70b:free" },
+                { id: "deepseek/deepseek-r1-0528-qwen3-8b:free", description: "Специализированная модель на базе Qwen3-8B.", features: "Комбинация технологий.", usecases: "Сложные задачи.", pros: "Синтез знаний.", cons: "Может быть нишевой.", api_name: "deepseek/deepseek-r1-0528-qwen3-8b:free" }
+            ],
+            "OpenRouter": [
+                { id: "openrouter/sonoma-sky-alpha", description: "Экспериментальная модель OpenRouter.", features: "Новейшие исследования.", usecases: "Эксперименты, передовые задачи.", pros: "Доступ к последним разработкам.", cons: "Может быть нестабильной.", api_name: "openrouter/sonoma-sky-alpha" },
+                { id: "openrouter/sonoma-dusk-alpha", description: "Ещё одна экспериментальная модель OpenRouter.", features: "Альтернативный экспериментальный подход.", usecases: "Тестирование новых гипотез.", pros: "Разнообразие экспериментов.", cons: "Возможные ограничения.", api_name: "openrouter/sonoma-dusk-alpha" }
+            ],
+            "Tngtech": [
+                { id: "tngtech/deepseek-r1t2-chimera:free", description: "Модель от Tngtech на базе DeepSeek R1T2.", features: "Специализация в кодировании.", usecases: "Разработка ПО, генерация кода.", pros: "Хорошо работает с кодом.", cons: "Может быть менее универсальной.", api_name: "tngtech/deepseek-r1t2-chimera:free" },
+                { id: "tngtech/deepseek-r1t-chimera:free", description: "Модель от Tngtech на базе DeepSeek R1T.", features: "Фокус на технических задачах.", usecases: "Техническая документация.", pros: "Точность в технических деталях.", cons: "Меньшая креативность.", api_name: "tngtech/deepseek-r1t-chimera:free" }
+            ],
+            "Qwen": [
+                { id: "qwen/qwen3-coder:free", description: "Модель Qwen, оптимизированная для задач кодирования.", features: "Генерация и объяснение кода.", usecases: "Помощь программистам, автоматизация.", pros: "Высокая производительность в коде.", cons: "Не для общих задач.", api_name: "qwen/qwen3-coder:free" },
+                { id: "qwen/qwen3-235b-a22b:free", description: "Крупная модель Qwen, вероятно, с большим объемом параметров.", features: "Глубокое понимание, обширные знания.", usecases: "Комплексные исследования, глубокий анализ.", pros: "Очень мощная.", cons: "Требовательна к ресурсам.", api_name: "qwen/qwen3-235b-a22b:free" },
+                { id: "qwen/qwen2.5-vl-72b-instruct:free", description: "Визуально-языковая модель Qwen 2.5 с 72B параметрами.", features: "Мультимодальность (текст+изображения), инструкции.", usecases: "Описание изображений, VQA, креативный контент.", pros: "Понимает и генерирует на основе изображений.", cons: "Высокие требования к памяти.", api_name: "qwen/qwen2.5-vl-72b-instruct:free" },
+                { id: "qwen/qwen3-14b:free", description: "Модель Qwen 3 с 14 миллиардами параметров.", features: "Средний размер, хорошая производительность.", usecases: "Сбалансированные задачи, общие чаты.", pros: "Хороший баланс между качеством и скоростью.", cons: "Не всегда подходит для очень сложных задач.", api_name: "qwen/qwen3-14b:free" },
+                { id: "qwen/qwen3-30b-a3b:free", description: "Модель Qwen 3 с 30 миллиардами параметров.", features: "Повышенная мощность, глубина понимания.", usecases: "Продвинутая генерация текста.", pros: "Высокое качество генерации.", cons: "Может быть медленнее.", api_name: "qwen/qwen3-30b-a3b:free" },
+                { id: "qwen/qwen-2.5-coder-32b-instruct:free", description: "Qwen 2.5 Coder с 32B параметрами, для инструкций и кода.", features: "Кодирование, следование инструкциям.", usecases: "Разработка, обучение.", pros: "Отлична для кода.", cons: "Фокусировка на коде.", api_name: "qwen/qwen-2.5-coder-32b-instruct:free" },
+                { id: "qwen/qwen-2.5-72b-instruct:free", description: "Qwen 2.5 с 72B параметрами, для следования инструкциям.", features: "Большой размер, высокая точность.", usecases: "Сложные запросы, детальные инструкции.", pros: "Мощная и точная.", cons: "Медленная.", api_name: "qwen/qwen-2.5-72b-instruct:free" },
+                { id: "qwen/qwq-32b:free", description: "QWQ 32B модель.", features: "Нестандартный подход.", usecases: "Экспериментальные сценарии.", pros: "Инновации.", cons: "Неизвестная стабильность.", api_name: "qwen/qwq-32b:free" },
+                { id: "qwen/qwen3-8b:free", description: "Qwen 3 с 8 миллиардами параметров.", features: "Малый размер, быстрый.", usecases: "Лёгкие задачи, быстрые ответы.", pros: "Высокая скорость.", cons: "Ограниченное понимание.", api_name: "qwen/qwen3-8b:free" },
+                { id: "qwen/qwen3-4b:free", description: "Qwen 3 с 4 миллиардами параметров.", features: "Очень быстрый.", usecases: "Минималистичные задачи.", pros: "Максимальная скорость.", cons: "Базовые возможности.", api_name: "qwen/qwen3-4b:free" },
+                { id: "qwen/qwen2.5-vl-32b-instruct:free", description: "Визуально-языковая модель Qwen 2.5 с 32B параметрами.", features: "Мультимодальность, инструкции.", usecases: "VQA, анализ изображений.", pros: "Хороша для визуальных данных.", cons: "Требует специфических задач.", api_name: "qwen/qwen2.5-vl-32b-instruct:free" }
+            ],
+            "MoonshotAI": [
+                { id: "moonshotai/kimi-k2:free", description: "Модель Kimi K2 от MoonshotAI.", features: "Эффективность.", usecases: "Общие задачи.", pros: "Сбалансированная.", cons: "Менее известна.", api_name: "moonshotai/kimi-k2:free" },
+                { id: "moonshotai/kimi-dev-72b:free", description: "Модель Kimi Dev с 72B параметрами.", features: "Высокая производительность.", usecases: "Исследования.", pros: "Мощная.", cons: "Может быть не для всех.", api_name: "moonshotai/kimi-dev-72b:free" },
+                { id: "moonshotai/kimi-vl-a3b-thinking:free", description: "Визуально-языковая модель Kimi VL.", features: "Визуальное мышление.", usecases: "Анализ изображений.", pros: "Хороша для визуальных данных.", cons: "Узкая специализация.", api_name: "moonshotai/kimi-vl-a3b-thinking:free" }
+            ],
+            "Meta-Llama": [
+                { id: "meta-llama/llama-3.3-70b-instruct:free", description: "Llama 3.3 с 70B параметрами, для инструкций.", features: "Большой размер, следование инструкциям.", usecases: "Сложные диалоги, генерация текста.", pros: "Высокое качество, обширные знания.", cons: "Может быть ресурсоемкой.", api_name: "meta-llama/llama-3.3-70b-instruct:free" },
+                { id: "meta-llama/llama-4-maverick:free", description: "Llama 4 Maverick.", features: "Новейшая итерация Llama.", usecases: "Экспериментальные задачи.", pros: "Передовые возможности.", cons: "Может быть нестабильной.", api_name: "meta-llama/llama-4-maverick:free" },
+                { id: "meta-llama/llama-3.1-405b-instruct:free", description: "Очень крупная Llama 3.1 с 405B параметрами.", features: "Максимальная мощность, инструкции.", usecases: "Сверхсложные задачи, генерация высококачественного текста.", pros: "Чрезвычайно мощная.", cons: "Очень медленная и ресурсоемкая.", api_name: "meta-llama/llama-3.1-405b-instruct:free" },
+                { id: "meta-llama/llama-3.3-8b-instruct:free", description: "Llama 3.3 с 8B параметрами, для инструкций.", features: "Небольшой размер, инструкции.", usecases: "Быстрые, простые запросы.", pros: "Быстрая, легкая.", cons: "Ограниченная глубина.", api_name: "meta-llama/llama-3.3-8b-instruct:free" },
+                { id: "meta-llama/llama-4-scout:free", description: "Llama 4 Scout.", features: "Легковесная версия Llama 4.", usecases: "Мобильные приложения, быстрые задачи.", pros: "Оптимизация, скорость.", cons: "Меньшая точность.", api_name: "meta-llama/llama-4-scout:free" },
+                { id: "meta-llama/llama-3.2-3b-instruct:free", description: "Llama 3.2 с 3B параметрами, для инструкций.", features: "Очень малый размер.", usecases: "Базовые задачи, встроенные системы.", pros: "Экономичная.", cons: "Минимальные возможности.", api_name: "meta-llama/llama-3.2-3b-instruct:free" }
+            ],
+            "Google": [
+                { id: "google/gemini-2.0-flash-exp:free", description: "Экспериментальная версия Gemini 2.0 Flash.", features: "Быстрая, компактная.", usecases: "Мобильные, быстрые ответы.", pros: "Высокая скорость.", cons: "Экспериментальная, потенциально нестабильна.", api_name: "google/gemini-2.0-flash-exp:free" },
+                { id: "google/gemma-3-27b-it:free", description: "Gemma 3 с 27B параметрами, для инструкций.", features: "Мощная модель от Google.", usecases: "Общие, сложные задачи.", pros: "Хорошее качество.", cons: "Может быть медленной.", api_name: "google/gemma-3-27b-it:free" },
+                { id: "google/gemma-3-12b-it:free", description: "Gemma 3 с 12B параметрами, для инструкций.", features: "Средний размер.", usecases: "Сбалансированные задачи.", pros: "Хороший баланс.", cons: "Не для сверхсложных задач.", api_name: "google/gemma-3-12b-it:free" },
+                { id: "google/gemma-2-9b-it:free", description: "Gemma 2 с 9B параметрами, для инструкций.", features: "Компактная, предыдущая версия.", usecases: "Быстрые задачи.", pros: "Эффективная.", cons: "Устаревшие знания.", api_name: "google/gemma-2-9b-it:free" },
+                { id: "google/gemma-3n-e2b-it:free", description: "Gemma 3N с 2B параметрами, для инструкций.", features: "Очень компактная.", usecases: "Минимальные задачи.", pros: "Очень быстрая.", cons: "Базовые возможности.", api_name: "google/gemma-3n-e2b-it:free" },
+                { id: "google/gemma-3-4b-it:free", description: "Gemma 3 с 4B параметрами, для инструкций.", features: "Малый размер.", usecases: "Простые запросы.", pros: "Быстрая.", cons: "Ограниченное понимание.", api_name: "google/gemma-3-4b-it:free" },
+                { id: "google/gemma-3n-e4b-it:free", description: "Gemma 3N с 4B параметрами, для инструкций.", features: "Компактная, инструкционная.", usecases: "Простые чат-задачи.", pros: "Эффективная.", cons: "Ограничения.", api_name: "google/gemma-3n-e4b-it:free" }
+            ],
+            "MistralAI": [
+                { id: "mistralai/mistral-small-3.2-24b-instruct:free", description: "Mistral Small 3.2 с 24B параметрами.", features: "Компактная, мощная.", usecases: "Общие диалоги, кодирование.", pros: "Высокое качество, хорошая скорость.", cons: "Не всегда для очень специфичных задач.", api_name: "mistralai/mistral-small-3.2-24b-instruct:free" },
+                { id: "mistralai/mistral-nemo:free", description: "Mistral Nemo.", features: "Новейшая разработка Mistral.", usecases: "Исследования, передовые задачи.", pros: "Высокая производительность.", cons: "Может быть нестабильной.", api_name: "mistralai/mistral-nemo:free" },
+                { id: "mistralai/mistral-7b-instruct:free", description: "Mistral 7B Instruct.", features: "Маленький размер, хорошие инструкции.", usecases: "Локальные развертывания, простые чаты.", pros: "Быстрая, эффективная.", cons: "Ограниченный контекст.", api_name: "mistralai/mistral-7b-instruct:free" },
+                { id: "mistralai/mistral-small-3.1-24b-instruct:free", description: "Mistral Small 3.1 с 24B параметрами.", features: "Стабильная версия Small.", usecases: "Надежные чаты.", pros: "Хорошая производительность.", cons: "Устаревшая по сравнению с 3.2.", api_name: "mistralai/mistral-small-3.1-24b-instruct:free" },
+                { id: "mistralai/devstral-small-2505:free", description: "Mistral Devstral Small.", features: "Разработка, эксперименты.", usecases: "Тестирование.", pros: "Доступ к ранним версиям.", cons: "Не для продакшена.", api_name: "mistralai/devstral-small-2505:free" },
+                { id: "mistralai/mistral-small-24b-instruct-2501:free", description: "Mistral Small с 24B параметрами.", features: "Инструкционная модель.", usecases: "Следование инструкциям.", pros: "Точные ответы.", cons: "Может быть менее креативной.", api_name: "mistralai/mistral-small-24b-instruct-2501:free" }
+            ],
+            "CognitiveComputations": [
+                { id: "cognitivecomputations/dolphin-mistral-24b-venice-edition:free", description: "Dolphin Mistral 24B Venice Edition.", features: "Тонкая настройка, креативность.", usecases: "Генерация текста, творческие задачи.", pros: "Креативные ответы.", cons: "Может быть менее точной для фактов.", api_name: "cognitivecomputations/dolphin-mistral-24b-venice-edition:free" },
+                { id: "cognitivecomputations/dolphin3.0-mistral-24b:free", description: "Dolphin 3.0 Mistral 24B.", features: "Улучшенная версия Dolphin.", usecases: "Общие задачи.", pros: "Хорошее качество.", cons: "Может быть менее оптимизированной.", api_name: "cognitivecomputations/dolphin3.0-mistral-24b:free" },
+                { id: "cognitivecomputations/dolphin3.0-r1-mistral-24b:free", description: "Dolphin 3.0 R1 Mistral 24B.", features: "Конкретная версия Dolphin.", usecases: "Определенные сценарии.", pros: "Стабильность.", cons: "Нишевое использование.", api_name: "cognitivecomputations/dolphin3.0-r1-mistral-24b:free" }
+            ],
+            "Другие": [
+                { id: "z-ai/glm-4.5-air:free", description: "Модель GLM 4.5 Air от Z-AI.", features: "Легковесная, быстрая.", usecases: "Мобильные приложения, быстрые чаты.", pros: "Очень быстрая.", cons: "Ограниченная мощность.", api_name: "z-ai/glm-4.5-air:free" },
+                { id: "microsoft/mai-ds-r1:free", description: "MAI-DS R1 от Microsoft.", features: "Техническая модель.", usecases: "Корпоративные задачи.", pros: "Надежная.", cons: "Фокус на корпоративном использовании.", api_name: "microsoft/mai-ds-r1:free" },
+                { id: "nvidia/nemotron-nano-9b-v2:free", description: "Nemotron Nano 9B V2 от Nvidia.", features: "Компактная, оптимизированная.", usecases: "Встроенные системы, Edge AI.", pros: "Эффективная на устройствах.", cons: "Может быть менее мощной.", api_name: "nvidia/nemotron-nano-9b-v2:free" },
+                { id: "openai/gpt-oss-20b:free", description: "GPT OSS 20B от OpenAI.", features: "Открытая версия GPT.", usecases: "Эксперименты.", pros: "Доступная.", cons: "Менее мощная, чем коммерческие GPT.", api_name: "openai/gpt-oss-20b:free" },
+                { id: "openai/gpt-oss-120b:free", description: "GPT OSS 120B от OpenAI.", features: "Более крупная открытая версия GPT.", usecases: "Сложные задачи.", pros: "Больше мощности.", cons: "Может быть медленной.", api_name: "openai/gpt-oss-120b:free" },
+                { id: "agentica-org/deepcoder-14b-preview:free", description: "Deepcoder 14B Preview.", features: "Предварительная версия для кодирования.", usecases: "Разработка.", pros: "Фокус на коде.", cons: "Предварительная версия.", api_name: "agentica-org/deepcoder-14b-preview:free" },
+                { id: "shisa-ai/shisa-v2-llama3.3-70b:free", description: "Shisa V2 Llama 3.3 70B.", features: "Оптимизация Llama.", usecases: "Общие задачи.", pros: "Улучшенная производительность.", cons: "Менее известна.", api_name: "shisa-ai/shisa-v2-llama3.3-70b:free" },
+                { id: "nousresearch/deephermes-3-llama-3-8b-preview:free", description: "DeepHermes 3 Llama 3 8B Preview.", features: "Комбинация Hermes и Llama.", usecases: "Эксперименты.", pros: "Инновации.", cons: "Предварительная версия.", api_name: "nousresearch/deephermes-3-llama-3-8b-preview:free" },
+                { id: "tencent/hunyuan-a13b-instruct:free", description: "Hunyuan A13B Instruct от Tencent.", features: "Модель от Tencent.", usecases: "Китайский язык, общие задачи.", pros: "Сильна в китайском языке.", cons: "Может быть менее эффективна для других языков.", api_name: "tencent/hunyuan-a13b-instruct:free" },
+                { id: "arliai/qwq-32b-arliai-rpr-v1:free", description: "QWQ 32B от Arliai.", features: "Специализированная.", usecases: "Нишевые задачи.", pros: "Оптимизация.", cons: "Ограниченное применение.", api_name: "arliai/qwq-32b-arliai-rpr-v1:free" }
+            ]
+        };
+
+        let currentChatId = null;
+        let chatHistory = {};
+        let selectedModels = [];
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadChatHistory();
+            renderModelSelection();
+            if (Object.keys(chatHistory).length > 0) {
+                // Выберите первый чат или создайте новый, если история пуста
+                selectChat(Object.keys(chatHistory)[0]);
+            } else {
+                newChat();
+            }
+            adjustTextareaHeight();
+        });
+
+        document.getElementById('message-input').addEventListener('input', adjustTextareaHeight);
+
+        function adjustTextareaHeight() {
+            const textarea = document.getElementById('message-input');
+            textarea.style.height = 'auto'; // Сбрасываем высоту
+            textarea.style.height = (textarea.scrollHeight) + 'px'; // Устанавливаем новую высоту
+        }
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            sidebar.classList.toggle('hidden');
+        }
+
+        function renderModelSelection() {
+            const modelSelectionDiv = document.getElementById('model-selection');
+            modelSelectionDiv.innerHTML = ''; // Очистка перед рендерингом
+
+            for (const groupName in modelsData) {
+                const groupDiv = document.createElement('div');
+                groupDiv.className = 'model-group';
+
+                const groupTitle = document.createElement('div');
+                groupTitle.className = 'model-group-title';
+                groupTitle.textContent = groupName;
+                groupTitle.onclick = () => groupDiv.classList.toggle('collapsed');
+                groupDiv.appendChild(groupTitle);
+
+                const modelList = document.createElement('div');
+                modelList.className = 'model-group-list';
+                modelsData[groupName].forEach(model => {
+                    const modelItem = document.createElement('div');
+                    modelItem.className = 'model-list-item';
+                    const checkbox = document.createElement('input');
+                    checkbox.type = 'checkbox';
+                    checkbox.id = model.id;
+                    checkbox.value = model.id;
+                    checkbox.onchange = (event) => toggleModelSelection(event, model);
+
+                    const label = document.createElement('label');
+                    label.htmlFor = model.id;
+                    label.textContent = model.id.split('/')[1].split(':')[0]; // Отображаем только имя модели без производителя и ':free'
+                    label.onclick = () => showModelInfo(model); // При клике на имя модели показываем инфо
+
+                    modelItem.appendChild(checkbox);
+                    modelItem.appendChild(label);
+                    modelList.appendChild(modelItem);
+                });
+                groupDiv.appendChild(modelList);
+                modelSelectionDiv.appendChild(groupDiv);
+            }
+        }
+
+        function toggleModelSelection(event, model) {
+            if (event.target.checked) {
+                selectedModels.push(model);
+            } else {
+                selectedModels = selectedModels.filter(m => m.id !== model.id);
+            }
+            updateSelectedModelsDisplay();
+        }
+
+        function updateSelectedModelsDisplay() {
+            const display = document.getElementById('selected-models-display');
+            display.textContent = selectedModels.map(m => m.id.split('/')[1].split(':')[0]).join(', ');
+        }
+
+        function showModelInfo(model) {
+            const modelInfoDiv = document.getElementById('model-info');
+            document.getElementById('model-info-title').textContent = model.id;
+            document.getElementById('model-info-description').textContent = model.description;
+            document.getElementById('model-info-features').textContent = model.features;
+            document.getElementById('model-info-usecases').textContent = model.usecases;
+            document.getElementById('model-info-pros').textContent = model.pros;
+            document.getElementById('model-info-cons').textContent = model.cons;
+            modelInfoDiv.style.display = 'block';
+        }
+
+        function newChat() {
+            currentChatId = Date.now().toString();
+            chatHistory[currentChatId] = {
+                title: "Новый чат",
+                models: [],
+                messages: []
+            };
+            document.getElementById('current-chat-title').textContent = "Новый чат";
+            document.getElementById('chat-area').innerHTML = '';
+            selectedModels = []; // Очищаем выбранные модели для нового чата
+            renderModelSelection(); // Перерисовываем чекбоксы
+            updateSelectedModelsDisplay();
+            document.getElementById('model-info').style.display = 'none'; // Скрываем инфо о модели
+        }
+
+        function loadChatHistory() {
+            const storedHistory = localStorage.getItem('chatHistory');
+            if (storedHistory) {
+                chatHistory = JSON.parse(storedHistory);
+            }
+            updateChatHistoryUI();
+        }
+
+        function saveChatHistory() {
+            if (currentChatId && chatHistory[currentChatId]) {
+                chatHistory[currentChatId].models = selectedModels.map(m => m.id); // Сохраняем только ID моделей
+                localStorage.setItem('chatHistory', JSON.stringify(chatHistory));
+                updateChatHistoryUI();
+            }
+        }
+
+        function updateChatHistoryUI() {
+            const chatHistoryDiv = document.getElementById('chat-history');
+            chatHistoryDiv.innerHTML = '';
+            for (const id in chatHistory) {
+                const chatItem = document.createElement('div');
+                chatItem.className = 'chat-history-item';
+                chatItem.textContent = chatHistory[id].title;
+                chatItem.onclick = () => selectChat(id);
+                chatHistoryDiv.appendChild(chatItem);
+            }
+        }
+
+        function selectChat(id) {
+            currentChatId = id;
+            const chat = chatHistory[id];
+            document.getElementById('current-chat-title').textContent = chat.title;
+            document.getElementById('chat-area').innerHTML = '';
+            chat.messages.forEach(msg => displayMessage(msg.sender, msg.content, msg.modelId));
+
+            // Восстанавливаем выбранные модели
+            selectedModels = modelsData
+                ? Object.values(modelsData).flat().filter(m => chat.models.includes(m.id))
+                : [];
+            renderModelSelection(); // Перерисовываем чекбоксы, чтобы они были отмечены
+            selectedModels.forEach(model => {
+                const checkbox = document.getElementById(model.id);
+                if (checkbox) checkbox.checked = true;
+            });
+            updateSelectedModelsDisplay();
+            document.getElementById('model-info').style.display = 'none'; // Скрываем инфо о модели
+            document.getElementById('chat-area').scrollTop = document.getElementById('chat-area').scrollHeight; // Прокрутка вниз
+        }
+
+        function deleteChat(id) {
+            if (confirm(`Вы уверены, что хотите удалить чат "${chatHistory[id].title}"?`)) {
+                delete chatHistory[id];
+                localStorage.setItem('chatHistory', JSON.stringify(chatHistory));
+                updateChatHistoryUI();
+                if (currentChatId === id) {
+                    newChat(); // Если удалили текущий чат, создаем новый
+                }
+            }
+        }
+
+        function clearAllChats() {
+            if (confirm("Вы уверены, что хотите удалить ВСЮ историю чатов?")) {
+                localStorage.removeItem('chatHistory');
+                chatHistory = {};
+                updateChatHistoryUI();
+                newChat(); // После очистки создаем новый чат
+            }
+        }
+
+        async function sendMessage() {
+            const input = document.getElementById('message-input');
+            const message = input.value.trim();
+            if (!message) return;
+
+            if (selectedModels.length === 0) {
+                alert("Пожалуйста, выберите хотя бы одну модель.");
+                return;
+            }
+
+            displayMessage('user', message);
+            addMessageToCurrentChat('user', message);
+            input.value = '';
+            adjustTextareaHeight(); // Сброс высоты после отправки
+
+            // Если это первое сообщение в чате, генерируем название
+            if (chatHistory[currentChatId].messages.length === 1) {
+                updateChatTitle(message);
+            }
+
+            const modelIdsToSend = selectedModels.map(m => m.id);
+
+            try {
+                const response = await fetch('/api/chat', { // Запрос к вашему бэкенду
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ models: modelIdsToSend, messages: chatHistory[currentChatId].messages }) // Отправляем всю историю для контекста
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
+                }
+
+                const results = await response.json();
+                results.forEach(result => {
+                    if (result.error) {
+                        displayMessage('ai', `Ошибка от модели ${result.model}: ${result.error}`, result.model);
+                        addMessageToCurrentChat('ai', `Ошибка от модели ${result.model}: ${result.error}`, result.model);
+                    } else if (result.data && result.data.choices && result.data.choices[0] && result.data.choices[0].message) {
+                        const aiMessage = result.data.choices[0].message.content;
+                        displayMessage('ai', aiMessage, result.model);
+                        addMessageToCurrentChat('ai', aiMessage, result.model);
+                    } else {
+                        displayMessage('ai', `Неизвестный ответ от модели ${result.model}`, result.model);
+                        addMessageToCurrentChat('ai', `Неизвестный ответ от модели ${result.model}`, result.model);
+                    }
+                });
+
+                saveChatHistory(); // Сохраняем историю после ответов AI
+            } catch (error) {
+                console.error("Fetch error:", error);
+                displayMessage('ai', `Произошла ошибка при отправке сообщения: ${error.message}`);
+                addMessageToCurrentChat('ai', `Произошла ошибка при отправке сообщения: ${error.message}`);
+            }
+        }
+
+        function displayMessage(sender, content, modelId = null) {
+            const chatArea = document.getElementById('chat-area');
+            const messageDiv = document.createElement('div');
+            messageDiv.classList.add('message-bubble');
+            messageDiv.classList.add(sender === 'user' ? 'user-message' : 'ai-message');
+
+            if (modelId && sender === 'ai') {
+                const modelTag = document.createElement('div');
+                modelTag.classList.add('model-tag');
+                modelTag.textContent = `От: ${modelId.split('/')[1].split(':')[0]}`;
+                messageDiv.appendChild(modelTag);
+            }
+
+            const contentSpan = document.createElement('span');
+            contentSpan.textContent = content;
+            messageDiv.appendChild(contentSpan);
+
+            chatArea.appendChild(messageDiv);
+            chatArea.scrollTop = chatArea.scrollHeight; // Автоматическая прокрутка вниз
+        }
+
+        function addMessageToCurrentChat(sender, content, modelId = null) {
+            if (currentChatId && chatHistory[currentChatId]) {
+                const messageObj = { sender, content };
+                if (modelId) messageObj.modelId = modelId;
+                chatHistory[currentChatId].messages.push(messageObj);
+            }
+        }
+
+        function updateChatTitle(firstMessage) {
+            if (currentChatId && chatHistory[currentChatId]) {
+                const title = firstMessage.length > 50 ? firstMessage.substring(0, 47) + '...' : firstMessage;
+                chatHistory[currentChatId].title = title;
+                document.getElementById('current-chat-title').textContent = title;
+                saveChatHistory(); // Сохранить обновленное название
+            }
+        }
+    </script>
+</body>
+</html>

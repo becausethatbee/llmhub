@@ -1,0 +1,303 @@
+// backend/server.js
+const express = require('express');
+const https = require('https');
+const http = require('http');
+const fs = require('fs');
+require('dotenv').config();
+
+const app = express();
+app.use(express.json());
+
+const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
+const USE_HTTPS = process.env.USE_HTTPS === 'true';
+const SSL_KEY_PATH = process.env.SSL_KEY_PATH || './ssl/private.key';
+const SSL_CERT_PATH = process.env.SSL_CERT_PATH || './ssl/certificate.crt';
+
+// Улучшенная настройка CORS для разрешения запросов с любого домена
+app.use((req, res, next) => {
+    res.header("Access-Control-Allow-Origin", "*");
+    res.header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
+    res.header("Access-Control-Allow-Headers", "Origin, X-Requested-With, Content-Type, Accept, Authorization");
+    res.header("Access-Control-Allow-Credentials", "true");
+    
+    // Обработка preflight запросов
+    if (req.method === 'OPTIONS') {
+        return res.status(200).end();
+    }
+    
+    next();
+});
+
+// Endpoint для проверки статуса сервера
+app.get('/api/status', (req, res) => {
+    res.json({ 
+        status: 'online', 
+        timestamp: new Date().toISOString(),
+        message: 'LLM HUB Backend is running',
+        https: USE_HTTPS
+    });
+});
+
+// Endpoint для проверки доступности моделей
+app.post('/api/models/check', async (req, res) => {
+    console.log('Checking model availability...');
+    const { models } = req.body;
+    
+    if (!models || !Array.isArray(models)) {
+        return res.status(400).json({ error: "Models array is required" });
+    }
+
+    if (!OPENROUTER_API_KEY) {
+        return res.status(500).json({ error: "API key not configured" });
+    }
+
+    try {
+        // Проверяем доступность моделей с тестовым запросом
+        const checkPromises = models.map(async (model) => {
+            try {
+                const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+                    method: "POST",
+                    headers: {
+                        "Authorization": `Bearer ${OPENROUTER_API_KEY}`,
+                        "HTTP-Referer": process.env.HTTP_REFERER || "https://llmhub.local",
+                        "X-Title": "LLM HUB",
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        model: model,
+                        messages: [{ role: "user", content: "test" }],
+                        max_tokens: 1 // Минимальный токен для быстрой проверки
+                    })
+                });
+
+                // Считаем модель доступной, если получили любой ответ (даже ошибку API)
+                // Недоступной считается только при сетевых ошибках
+                return { model, available: response.status < 500 };
+            } catch (error) {
+                console.error(`Model ${model} check failed:`, error.message);
+                return { model, available: false };
+            }
+        });
+
+        const results = await Promise.all(checkPromises);
+        console.log('Model availability results:', results.map(r => `${r.model}: ${r.available ? 'online' : 'offline'}`));
+        
+        res.json(results);
+    } catch (error) {
+        console.error('Error checking model availability:', error);
+        res.status(500).json({ error: 'Failed to check model availability' });
+    }
+});
+
+// Основной endpoint для чата
+app.post('/api/chat', async (req, res) => {
+    console.log('Received chat request:', req.body);
+    
+    const { models, messages } = req.body;
+    
+    if (!models || !Array.isArray(models) || models.length === 0) {
+        console.error("No models specified in the request");
+        return res.status(400).json({ error: "No models specified in the request." });
+    }
+    
+    if (!messages || !Array.isArray(messages) || messages.length === 0) {
+        console.error("No messages specified in the request");
+        return res.status(400).json({ error: "No messages specified in the request." });
+    }
+    
+    if (!OPENROUTER_API_KEY) {
+        console.error("OPENROUTER_API_KEY is not set.");
+        return res.status(500).json({ error: "Server configuration error: API key missing." });
+    }
+
+    try {
+        console.log(`Processing request for ${models.length} models:`, models);
+        
+        const fetchPromises = models.map(model => {
+            console.log(`Making request to OpenRouter for model: ${model}`);
+            
+            return fetch("https://openrouter.ai/api/v1/chat/completions", {
+                method: "POST",
+                headers: {
+                    "Authorization": `Bearer ${OPENROUTER_API_KEY}`,
+                    "HTTP-Referer": process.env.HTTP_REFERER || "https://llmhub.local",
+                    "X-Title": "LLM HUB",
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    model: model,
+                    messages: messages
+                })
+            }).then(async response => {
+                console.log(`OpenRouter response status for model ${model}: ${response.status}`);
+                
+                const responseText = await response.text();
+                console.log(`OpenRouter response for model ${model}:`, responseText.substring(0, 200) + '...');
+                
+                if (!response.ok) {
+                    const errorMsg = `OpenRouter API responded with status ${response.status}: ${responseText}`;
+                    console.error(errorMsg);
+                    return { model, error: errorMsg };
+                }
+                
+                try {
+                    const data = JSON.parse(responseText);
+                    return { model, data };
+                } catch (e) {
+                    const errorMsg = `Failed to parse JSON from OpenRouter API: ${e.message}`;
+                    console.error(errorMsg);
+                    return { model, error: errorMsg };
+                }
+            }).catch(error => {
+                const errorMsg = `Network error for model ${model}: ${error.message}`;
+                console.error(errorMsg);
+                return { model, error: errorMsg };
+            });
+        });
+
+        const results = await Promise.all(fetchPromises);
+        
+        console.log('Sending results to client:', results.map(r => ({ 
+            model: r.model, 
+            hasData: !!r.data, 
+            hasError: !!r.error 
+        })));
+        
+        res.json(results);
+        
+    } catch (error) {
+        console.error("Error in backend processing:", error);
+        res.status(500).json({ error: "Failed to get a response from the model(s)." });
+    }
+});
+
+const PORT = process.env.PORT || 3000;
+const HOST = process.env.HOST || '0.0.0.0';
+
+// Создание сервера (HTTP или HTTPS)
+let server;
+
+if (USE_HTTPS) {
+    try {
+        const privateKey = fs.readFileSync(SSL_KEY_PATH, 'utf8');
+        const certificate = fs.readFileSync(SSL_CERT_PATH, 'utf8');
+        const credentials = { key: privateKey, cert: certificate };
+        
+        server = https.createServer(credentials, app);
+        console.log('HTTPS server configured');
+    } catch (error) {
+        console.error('Error loading SSL certificates:', error);
+        console.log('Falling back to HTTP server');
+        server = http.createServer(app);
+    }
+} else {
+    server = http.createServer(app);
+}
+
+server.listen(PORT, HOST, () => {
+    const protocol = USE_HTTPS ? 'https' : 'http';
+    console.log(`Backend server is running on ${HOST}:${PORT}`);
+    console.log(`Server accessible at:`);
+    console.log(`- ${protocol}://localhost:${PORT}`);
+    console.log(`API key configured: ${OPENROUTER_API_KEY ? 'Yes' : 'No'}`);
+    console.log(`HTTPS enabled: ${USE_HTTPS}`);
+});
+ (req, res) => {
+    res.json({ 
+        status: 'online', 
+        timestamp: new Date().toISOString(),
+        message: 'LLM HUB Backend is running'
+    });
+});
+
+app.post('/api/chat', async (req, res) => {
+    console.log('Received chat request:', req.body);
+    
+    const { models, messages } = req.body;
+    
+    if (!models || !Array.isArray(models) || models.length === 0) {
+        console.error("No models specified in the request");
+        return res.status(400).json({ error: "No models specified in the request." });
+    }
+    
+    if (!messages || !Array.isArray(messages) || messages.length === 0) {
+        console.error("No messages specified in the request");
+        return res.status(400).json({ error: "No messages specified in the request." });
+    }
+    
+    if (!OPENROUTER_API_KEY) {
+        console.error("OPENROUTER_API_KEY is not set.");
+        return res.status(500).json({ error: "Server configuration error: API key missing." });
+    }
+
+    try {
+        console.log(`Processing request for ${models.length} models:`, models);
+        
+        const fetchPromises = models.map(model => {
+            console.log(`Making request to OpenRouter for model: ${model}`);
+            
+            return fetch("https://openrouter.ai/api/v1/chat/completions", {
+                method: "POST",
+                headers: {
+                    "Authorization": `Bearer ${OPENROUTER_API_KEY}`,
+                    "HTTP-Referer": "http://84.21.191.54", // Обновите на ваш домен
+                    "X-Title": "LLM HUB",
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    model: model,
+                    messages: messages
+                })
+            }).then(async response => {
+                console.log(`OpenRouter response status for model ${model}: ${response.status}`);
+                
+                const responseText = await response.text();
+                console.log(`OpenRouter response for model ${model}:`, responseText.substring(0, 200) + '...');
+                
+                if (!response.ok) {
+                    const errorMsg = `OpenRouter API responded with status ${response.status}: ${responseText}`;
+                    console.error(errorMsg);
+                    return { model, error: errorMsg };
+                }
+                
+                try {
+                    const data = JSON.parse(responseText);
+                    return { model, data };
+                } catch (e) {
+                    const errorMsg = `Failed to parse JSON from OpenRouter API: ${e.message}`;
+                    console.error(errorMsg);
+                    return { model, error: errorMsg };
+                }
+            }).catch(error => {
+                const errorMsg = `Network error for model ${model}: ${error.message}`;
+                console.error(errorMsg);
+                return { model, error: errorMsg };
+            });
+        });
+
+        const results = await Promise.all(fetchPromises);
+        
+        console.log('Sending results to client:', results.map(r => ({ 
+            model: r.model, 
+            hasData: !!r.data, 
+            hasError: !!r.error 
+        })));
+        
+        res.json(results);
+        
+    } catch (error) {
+        console.error("Error in backend processing:", error);
+        res.status(500).json({ error: "Failed to get a response from the model(s)." });
+    }
+});
+
+const PORT = process.env.PORT || 3000;
+const HOST = '0.0.0.0'; // Слушать на всех интерфейсах
+
+app.listen(PORT, HOST, () => {
+    console.log(`Backend server is running on ${HOST}:${PORT}`);
+    console.log(`Server accessible at:`);
+    console.log(`- http://localhost:${PORT}`);
+    console.log(`- http://84.21.191.54:${PORT} (if this is your server IP)`);
+    console.log(`API key configured: ${OPENROUTER_API_KEY ? 'Yes' : 'No'}`);
+});
